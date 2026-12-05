@@ -1,0 +1,2224 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CafePro - ระบบจัดการร้านกาแฟและสต็อกครบวงจร</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Prompt & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- HTML5 QRCode Scanner -->
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        cafe: {
+                            50: '#FDFBF7',
+                            100: '#F7F1E5',
+                            200: '#EDE0C8',
+                            300: '#DFC79E',
+                            400: '#CEAA72',
+                            500: '#B88B4A',
+                            600: '#9A6F38',
+                            700: '#7B542C',
+                            800: '#5C3D21',
+                            900: '#3E2716',
+                        },
+                        matcha: {
+                            50: '#F2F7F4',
+                            100: '#E0ECE5',
+                            600: '#2E6F40',
+                            700: '#235631',
+                            800: '#1B4326',
+                            900: '#13301B',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #FDFBF7;
+            color: #3E2716;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F7F1E5;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #CEAA72;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #9A6F38;
+        }
+        /* Number input hide arrows */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        .tab-active {
+            background-color: #2E6F40;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(46, 111, 64, 0.25);
+        }
+        .subtab-active {
+            border-bottom: 3px solid #2E6F40;
+            color: #2E6F40;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col md:flex-row">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 md:px-0"></div>
+
+    <!-- Custom Confirm Modal (No native confirm/alert) -->
+    <div id="confirm-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-cafe-200 transform transition-all">
+            <div class="flex items-center gap-3 text-cafe-900 mb-3">
+                <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <h3 id="confirm-title" class="text-lg font-bold">ยืนยันการทำรายการ</h3>
+            </div>
+            <p id="confirm-message" class="text-cafe-700 text-sm mb-6 leading-relaxed">คุณแน่ใจหรือไม่ว่าต้องการดำเนินการนี้?</p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel-btn" class="px-4 py-2.5 rounded-xl border border-cafe-300 text-cafe-800 hover:bg-cafe-100 font-medium text-sm transition">ยกเลิก</button>
+                <button id="confirm-ok-btn" class="px-5 py-2.5 rounded-xl bg-matcha-600 hover:bg-matcha-700 text-white font-medium text-sm shadow-md transition">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Barcode Scanner Modal -->
+    <div id="scanner-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="font-bold text-lg text-cafe-900 flex items-center gap-2">
+                    <i data-lucide="scan-barcode" class="w-5 h-5 text-matcha-600"></i> สแกนบาร์โค้ดสินค้า
+                </h3>
+                <button onclick="stopBarcodeScanner()" class="p-2 rounded-full hover:bg-cafe-100 text-cafe-700">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="reader" class="w-full rounded-xl overflow-hidden bg-black min-h-[250px]"></div>
+            <p class="text-xs text-center text-cafe-600 mt-3">นำกล้องส่องไปที่บาร์โค้ดของสินค้า ระบบจะอ่านรหัสอัตโนมัติ</p>
+        </div>
+    </div>
+
+    <!-- Mobile Top Header -->
+    <header class="md:hidden bg-cafe-900 text-white px-4 py-3.5 flex items-center justify-between sticky top-0 z-30 shadow-md">
+        <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-matcha-600 flex items-center justify-center shadow-inner">
+                <i data-lucide="coffee" class="w-5 h-5 text-white"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-base leading-tight">CafePro POS & Stock</h1>
+                <p class="text-[11px] text-cafe-300" id="mobile-sync-status">โหมดออฟไลน์ (Local)</p>
+            </div>
+        </div>
+        <button onclick="switchMainTab('settings')" class="p-2 rounded-xl bg-cafe-800 text-cafe-200 hover:text-white relative">
+            <i data-lucide="settings" class="w-5 h-5"></i>
+            <span id="mobile-sync-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 absolute top-1.5 right-1.5 border border-cafe-900"></span>
+        </button>
+    </header>
+
+    <!-- Desktop Sidebar Navigation -->
+    <aside class="hidden md:flex md:w-72 bg-cafe-900 text-cafe-100 flex-col justify-between shrink-0 sticky top-0 h-screen p-5 shadow-xl">
+        <div>
+            <!-- Brand -->
+            <div class="flex items-center gap-3 pb-6 mb-6 border-b border-cafe-800">
+                <div class="w-11 h-11 rounded-2xl bg-matcha-600 flex items-center justify-center shadow-lg">
+                    <i data-lucide="coffee" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg text-white tracking-tight">CafePro System</h1>
+                    <p class="text-xs text-cafe-300">All-in-One Store Manager</p>
+                </div>
+            </div>
+
+            <!-- Navigation Links -->
+            <nav class="space-y-2">
+                <button onclick="switchMainTab('rtc')" id="nav-rtc" class="nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left text-sm font-medium transition hover:bg-cafe-800 tab-active">
+                    <i data-lucide="tag" class="w-5 h-5 shrink-0"></i>
+                    <div>
+                        <div>1. ป้ายลดราคา & วันหมดอายุ</div>
+                        <div class="text-[11px] opacity-75 font-normal">RTC 30%/50% & สต็อกสินค้า</div>
+                    </div>
+                </button>
+
+                <button onclick="switchMainTab('rawmat')" id="nav-rawmat" class="nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left text-sm font-medium transition hover:bg-cafe-800">
+                    <i data-lucide="scale" class="w-5 h-5 shrink-0"></i>
+                    <div>
+                        <div>2. นับ Rawmat & คำนวณ Diff</div>
+                        <div class="text-[11px] opacity-75 font-normal">16 รายการหลัก + เทียบค่า OH</div>
+                    </div>
+                </button>
+
+                <button onclick="switchMainTab('bar')" id="nav-bar" class="nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left text-sm font-medium transition hover:bg-cafe-800">
+                    <i data-lucide="package-check" class="w-5 h-5 shrink-0"></i>
+                    <div>
+                        <div>3. นับสต็อก Rawmat บาร์</div>
+                        <div class="text-[11px] opacity-75 font-normal">วัตถุดิบหน้าบาร์ทั้งหมด 27 รายการ</div>
+                    </div>
+                </button>
+
+                <button onclick="switchMainTab('bottle')" id="nav-bottle" class="nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left text-sm font-medium transition hover:bg-cafe-800">
+                    <i data-lucide="calculator" class="w-5 h-5 shrink-0"></i>
+                    <div>
+                        <div>4. คำนวณวัตถุดิบเมนูขวด</div>
+                        <div class="text-[11px] opacity-75 font-normal">สูตรเมนูขวด & เคลียร์หัวชง</div>
+                    </div>
+                </button>
+            </nav>
+        </div>
+
+        <!-- Bottom Settings & Sync Status -->
+        <div class="pt-4 border-t border-cafe-800 space-y-3">
+            <div class="bg-cafe-800/80 rounded-xl p-3 text-xs">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-cafe-300">สถานะ Google Sheet:</span>
+                    <span id="desktop-sync-badge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-300">ยังไม่เชื่อมต่อ</span>
+                </div>
+                <p id="desktop-sync-url-preview" class="text-[11px] text-cafe-400 truncate">บันทึกในเครื่อง (LocalStorage)</p>
+            </div>
+
+            <button onclick="switchMainTab('settings')" id="nav-settings" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left text-sm font-medium transition hover:bg-cafe-800 text-cafe-200">
+                <i data-lucide="database" class="w-5 h-5 shrink-0"></i>
+                <span>ตั้งค่า Google Sheet & คู่มือ</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 pb-24 md:pb-8 overflow-x-hidden">
+        <div class="max-w-6xl mx-auto p-4 md:p-8">
+
+            <!-- ========================================== -->
+            <!-- TAB 1: RTC & EXPIRY TRACKER                -->
+            <!-- ========================================== -->
+            <section id="section-rtc" class="main-section space-y-6">
+                <!-- Header -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl shadow-sm border border-cafe-200">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-matcha-100 text-matcha-800 mb-1">
+                            <i data-lucide="tag" class="w-3.5 h-3.5"></i> ระบบจัดการป้ายเหลือง & วันหมดอายุ
+                        </span>
+                        <h2 class="text-xl md:text-2xl font-bold text-cafe-900">ตรวจสอบสินค้าหมดอายุ & ติดป้าย RTC</h2>
+                        <p class="text-sm text-cafe-600">แจ้งเตือนอัตโนมัติ: เหลือ ≤30 วัน ติด RTC 30% | เหลือ ≤15 วัน ติด RTC 50%</p>
+                    </div>
+                    <!-- Summary Pills -->
+                    <div class="flex gap-2 shrink-0">
+                        <div class="bg-amber-50 border border-amber-200 px-3.5 py-2 rounded-xl text-center">
+                            <div class="text-xs text-amber-700 font-medium">RTC 30%</div>
+                            <div id="stat-rtc30" class="text-lg font-bold text-amber-600">0</div>
+                        </div>
+                        <div class="bg-red-50 border border-red-200 px-3.5 py-2 rounded-xl text-center">
+                            <div class="text-xs text-red-700 font-medium">RTC 50%</div>
+                            <div id="stat-rtc50" class="text-lg font-bold text-red-600">0</div>
+                        </div>
+                        <div class="bg-stone-100 border border-stone-300 px-3.5 py-2 rounded-xl text-center">
+                            <div class="text-xs text-stone-700 font-medium">หมดอายุ</div>
+                            <div id="stat-expired" class="text-lg font-bold text-stone-800">0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sub-navigation -->
+                <div class="flex border-b border-cafe-200 bg-white rounded-t-2xl px-4 pt-2 gap-4 overflow-x-auto">
+                    <button onclick="switchRtcSubTab('scan')" id="rtc-subbtn-scan" class="rtc-subbtn pb-3 px-2 text-sm whitespace-nowrap subtab-active flex items-center gap-2">
+                        <i data-lucide="scan-line" class="w-4 h-4"></i> 1.1 บันทึกวันหมดอายุ
+                    </button>
+                    <button onclick="switchRtcSubTab('report')" id="rtc-subbtn-report" class="rtc-subbtn pb-3 px-2 text-sm whitespace-nowrap text-cafe-600 hover:text-cafe-900 flex items-center gap-2">
+                        <i data-lucide="clipboard-list" class="w-4 h-4"></i> 1.2 รายงานป้าย RTC
+                        <span id="rtc-badge-count" class="px-1.5 py-0.5 text-[10px] rounded-full bg-red-500 text-white font-bold hidden">0</span>
+                    </button>
+                    <button onclick="switchRtcSubTab('products')" id="rtc-subbtn-products" class="rtc-subbtn pb-3 px-2 text-sm whitespace-nowrap text-cafe-600 hover:text-cafe-900 flex items-center gap-2">
+                        <i data-lucide="database" class="w-4 h-4"></i> 1.3 ฐานข้อมูลสินค้า (Stock)
+                    </button>
+                </div>
+
+                <!-- Sub-tab 1.1: Scan & Record Expiry -->
+                <div id="rtc-sub-scan" class="rtc-subtab grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- Left Form -->
+                    <div class="lg:col-span-7 bg-white p-6 rounded-2xl shadow-sm border border-cafe-200 space-y-5">
+                        <h3 class="font-bold text-lg text-cafe-900 flex items-center gap-2">
+                            <i data-lucide="barcode" class="w-5 h-5 text-matcha-600"></i> ยิงบาร์โค้ดเพื่อตรวจสอบและบันทึก
+                        </h3>
+
+                        <!-- Barcode Input Group -->
+                        <div>
+                            <label class="block text-sm font-medium text-cafe-800 mb-1.5">รหัสบาร์โค้ดสินค้า (พิมพ์หรือยิงสแกนเนอร์แล้วกด Enter)</label>
+                            <div class="flex gap-2">
+                                <div class="relative flex-1">
+                                    <input type="text" id="rtc-barcode-input" placeholder="เช่น 8850123456789" 
+                                        class="w-full pl-10 pr-4 py-3 rounded-xl border border-cafe-300 focus:ring-2 focus:ring-matcha-600 focus:border-matcha-600 outline-none text-base font-medium bg-cafe-50"
+                                        onkeypress="if(event.key === 'Enter') lookupBarcodeForExpiry()">
+                                    <i data-lucide="search" class="w-5 h-5 text-cafe-400 absolute left-3 top-3.5"></i>
+                                </div>
+                                <button onclick="lookupBarcodeForExpiry()" class="px-4 py-3 rounded-xl bg-cafe-800 hover:bg-cafe-900 text-white font-medium text-sm transition shrink-0">
+                                    ค้นหา
+                                </button>
+                                <button onclick="startBarcodeScanner('rtc-barcode-input')" class="px-4 py-3 rounded-xl bg-matcha-600 hover:bg-matcha-700 text-white font-medium text-sm transition flex items-center gap-1.5 shrink-0" title="เปิดกล้องสแกน">
+                                    <i data-lucide="camera" class="w-5 h-5"></i>
+                                    <span class="hidden sm:inline">สแกน</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Product Info Box (Auto-filled) -->
+                        <div id="rtc-product-card" class="p-4 rounded-xl bg-cafe-50 border border-cafe-200 space-y-3">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <span class="text-xs text-cafe-500">ชื่อสินค้าจากสต็อก</span>
+                                    <div id="rtc-found-name" class="font-bold text-base text-cafe-900">- กรุณายิงบาร์โค้ดสินค้า -</div>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-xs text-cafe-500">ราคาปกติ</span>
+                                    <div id="rtc-found-price" class="font-bold text-lg text-matcha-700">0.00 ฿</div>
+                                </div>
+                            </div>
+                            <div id="rtc-not-found-alert" class="hidden pt-2 border-t border-cafe-200 flex items-center justify-between text-xs text-red-600">
+                                <span>ไม่พบรหัสสินค้านี้ในฐานข้อมูลสต็อก!</span>
+                                <button onclick="quickAddMissingProduct()" class="underline font-semibold hover:text-red-800">+ เพิ่มสินค้านี้เข้าสต็อกทันที</button>
+                            </div>
+                        </div>
+
+                        <!-- Expiry Date & Quantity -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-cafe-800 mb-1.5">วันหมดอายุ (Expiry Date) *</label>
+                                <input type="date" id="rtc-expiry-date" onchange="previewRtcCalculation()"
+                                    class="w-full px-4 py-3 rounded-xl border border-cafe-300 focus:ring-2 focus:ring-matcha-600 outline-none bg-white text-cafe-900 font-medium">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-cafe-800 mb-1.5">จำนวนสินค้าที่พบ (ชิ้น/แพ็ค)</label>
+                                <input type="number" id="rtc-qty-input" value="1" min="1"
+                                    class="w-full px-4 py-3 rounded-xl border border-cafe-300 focus:ring-2 focus:ring-matcha-600 outline-none bg-white text-cafe-900 font-medium">
+                            </div>
+                        </div>
+
+                        <!-- Live Status Preview -->
+                        <div id="rtc-live-preview" class="hidden p-4 rounded-xl border-2 transition-all">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <div id="rtc-preview-badge" class="inline-block px-3 py-1 rounded-lg text-xs font-bold mb-1">สถานะ</div>
+                                    <div id="rtc-preview-days" class="text-sm font-semibold">เหลืออายุ -- วัน</div>
+                                </div>
+                                <div class="text-right">
+                                    <div class="text-xs opacity-80">ราคาป้ายเหลืองใหม่</div>
+                                    <div id="rtc-preview-newprice" class="text-2xl font-bold">0.00 ฿</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button onclick="saveExpiryRecord()" class="w-full py-3.5 rounded-xl bg-matcha-600 hover:bg-matcha-700 text-white font-bold text-base shadow-lg shadow-matcha-600/20 transition flex items-center justify-center gap-2">
+                            <i data-lucide="save" class="w-5 h-5"></i> บันทึกข้อมูลสินค้าหมดอายุ
+                        </button>
+                    </div>
+
+                    <!-- Right Rules & Recent Scans -->
+                    <div class="lg:col-span-5 space-y-5">
+                        <div class="bg-white p-5 rounded-2xl shadow-sm border border-cafe-200">
+                            <h4 class="font-bold text-cafe-900 mb-3 flex items-center gap-2">
+                                <i data-lucide="info" class="w-4 h-4 text-matcha-600"></i> เกณฑ์การแจ้งเตือนติดป้าย RTC
+                            </h4>
+                            <div class="space-y-2.5 text-sm">
+                                <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex justify-between items-center">
+                                    <span class="font-medium text-emerald-900">มากกว่า 30 วัน</span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-600 text-white">ปกติ (ยังไม่ติดป้าย)</span>
+                                </div>
+                                <div class="p-3 rounded-xl bg-amber-50 border border-amber-300 flex justify-between items-center">
+                                    <span class="font-medium text-amber-900">16 - 30 วันก่อนหมดอายุ</span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500 text-white">ติดป้าย RTC 30%</span>
+                                </div>
+                                <div class="p-3 rounded-xl bg-red-50 border border-red-300 flex justify-between items-center">
+                                    <span class="font-medium text-red-900">0 - 15 วันก่อนหมดอายุ</span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-600 text-white">ติดป้าย RTC 50%</span>
+                                </div>
+                                <div class="p-3 rounded-xl bg-stone-100 border border-stone-300 flex justify-between items-center">
+                                    <span class="font-medium text-stone-800">น้อยกว่า 0 วัน (เลยกำหนด)</span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-stone-800 text-white">หมดอายุ (ตัดทิ้ง)</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Recent 5 items -->
+                        <div class="bg-white p-5 rounded-2xl shadow-sm border border-cafe-200">
+                            <div class="flex justify-between items-center mb-3">
+                                <h4 class="font-bold text-cafe-900 text-sm">บันทึกล่าสุด</h4>
+                                <button onclick="switchRtcSubTab('report')" class="text-xs text-matcha-700 font-semibold hover:underline">ดูรายงานทั้งหมด →</button>
+                            </div>
+                            <div id="rtc-recent-list" class="space-y-2.5 text-sm">
+                                <!-- Rendered by JS -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sub-tab 1.2: RTC Report -->
+                <div id="rtc-sub-report" class="rtc-subtab hidden bg-white p-5 md:p-6 rounded-2xl shadow-sm border border-cafe-200 space-y-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="filterRtcReport('ALL')" class="rtc-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-cafe-900 text-white" data-filter="ALL">ทั้งหมด</button>
+                            <button onclick="filterRtcReport('RTC30')" class="rtc-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-100 text-amber-800 hover:bg-amber-200" data-filter="RTC30">ติด RTC 30% (≤30 วัน)</button>
+                            <button onclick="filterRtcReport('RTC50')" class="rtc-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-red-100 text-red-800 hover:bg-red-200" data-filter="RTC50">ติด RTC 50% (≤15 วัน)</button>
+                            <button onclick="filterRtcReport('EXPIRED')" class="rtc-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-stone-200 text-stone-800 hover:bg-stone-300" data-filter="EXPIRED">หมดอายุแล้ว</button>
+                        </div>
+                        <button onclick="syncAllRtcToSheet()" class="px-4 py-2 rounded-xl bg-matcha-600 hover:bg-matcha-700 text-white text-xs font-semibold flex items-center gap-1.5 self-start sm:self-auto">
+                            <i data-lucide="cloud-upload" class="w-4 h-4"></i> ซิงค์รายงานขึ้น Google Sheet
+                        </button>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-cafe-200 text-xs text-cafe-600 bg-cafe-50">
+                                    <th class="p-3 rounded-tl-xl">สินค้า / บาร์โค้ด</th>
+                                    <th class="p-3">วันหมดอายุ</th>
+                                    <th class="p-3 text-center">คงเหลือ (วัน)</th>
+                                    <th class="p-3 text-center">จำนวน</th>
+                                    <th class="p-3 text-right">ราคาปกติ → ลดแล้ว</th>
+                                    <th class="p-3 text-center">คำแนะนำแจ้งเตือน</th>
+                                    <th class="p-3 text-center rounded-tr-xl">จัดการ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rtc-report-tbody" class="divide-y divide-cafe-100 text-sm">
+                                <!-- Rendered by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Sub-tab 1.3: Product Master Stock -->
+                <div id="rtc-sub-products" class="rtc-subtab hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- Add Product Form -->
+                    <div class="lg:col-span-4 bg-white p-6 rounded-2xl shadow-sm border border-cafe-200 h-fit space-y-4">
+                        <h3 class="font-bold text-lg text-cafe-900 flex items-center gap-2">
+                            <i data-lucide="plus-circle" class="w-5 h-5 text-matcha-600"></i> เพิ่ม/แก้ไข สินค้าในสต็อก
+                        </h3>
+                        <div>
+                            <label class="block text-xs font-semibold text-cafe-700 mb-1">บาร์โค้ดสินค้า *</label>
+                            <div class="flex gap-2">
+                                <input type="text" id="prod-barcode" placeholder="ยิงหรือพิมพ์บาร์โค้ด" class="w-full px-3.5 py-2.5 rounded-xl border border-cafe-300 text-sm focus:ring-2 focus:ring-matcha-600 outline-none">
+                                <button onclick="startBarcodeScanner('prod-barcode')" class="px-3 py-2.5 rounded-xl bg-cafe-100 hover:bg-cafe-200 text-cafe-800" title="สแกนบาร์โค้ด">
+                                    <i data-lucide="camera" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-cafe-700 mb-1">ชื่อสินค้า *</label>
+                            <input type="text" id="prod-name" placeholder="เช่น แซนด์วิชแฮมชีส" class="w-full px-3.5 py-2.5 rounded-xl border border-cafe-300 text-sm focus:ring-2 focus:ring-matcha-600 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-cafe-700 mb-1">ราคาขายปกติ (บาท) *</label>
+                            <input type="number" id="prod-price" step="0.01" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl border border-cafe-300 text-sm focus:ring-2 focus:ring-matcha-600 outline-none">
+                        </div>
+                        <button onclick="saveMasterProduct()" class="w-full py-3 rounded-xl bg-cafe-900 hover:bg-cafe-800 text-white font-semibold text-sm transition flex items-center justify-center gap-2">
+                            <i data-lucide="check" class="w-4 h-4"></i> บันทึกเข้าฐานข้อมูลสต็อก
+                        </button>
+                    </div>
+
+                    <!-- Product List -->
+                    <div class="lg:col-span-8 bg-white p-6 rounded-2xl shadow-sm border border-cafe-200 space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <h3 class="font-bold text-lg text-cafe-900">รายการสินค้าในสต็อก (<span id="master-prod-count">0</span>)</h3>
+                            <input type="text" id="master-search" oninput="renderMasterProducts()" placeholder="ค้นหาชื่อ หรือ บาร์โค้ด..." class="px-3.5 py-2 rounded-xl border border-cafe-300 text-sm w-full sm:w-64 outline-none focus:border-matcha-600">
+                        </div>
+                        <div class="overflow-x-auto max-h-[500px]">
+                            <table class="w-full text-left border-collapse">
+                                <thead class="sticky top-0 bg-cafe-50 text-xs text-cafe-600 border-b border-cafe-200">
+                                    <tr>
+                                        <th class="p-3">บาร์โค้ด</th>
+                                        <th class="p-3">ชื่อสินค้า</th>
+                                        <th class="p-3 text-right">ราคาปกติ</th>
+                                        <th class="p-3 text-center">จัดการ</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="master-prod-tbody" class="divide-y divide-cafe-100 text-sm">
+                                    <!-- Rendered by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- TAB 2: RAWMAT COUNT & OH DIFF (16 ITEMS)   -->
+            <!-- ========================================== -->
+            <section id="section-rawmat" class="main-section hidden space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl shadow-sm border border-cafe-200">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-cafe-100 text-cafe-800 mb-1">
+                            <i data-lucide="scale" class="w-3.5 h-3.5"></i> นับสต็อกวัตถุดิบหลัก 16 รายการ
+                        </span>
+                        <h2 class="text-xl md:text-2xl font-bold text-cafe-900">นับ Rawmat & คำนวณค่า Diff เทียบ OH</h2>
+                        <p class="text-sm text-cafe-600">กรอกจำนวนเต็ม (ถุง/กระป๋อง/ขวด) และเศษ (กรัม) ระบบแปลงเป็นกรัมรวมและเทียบค่า OH อัตโนมัติ</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="switchRawmatView('count')" id="rawmat-btn-count" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-matcha-600 text-white transition">หน้ากรอกนับสต็อก</button>
+                        <button onclick="switchRawmatView('history')" id="rawmat-btn-history" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-cafe-100 text-cafe-800 hover:bg-cafe-200 transition">ประวัติย้อนหลัง</button>
+                    </div>
+                </div>
+
+                <!-- Rawmat Count View -->
+                <div id="rawmat-view-count" class="space-y-4">
+                    <div class="bg-white p-4 rounded-2xl border border-cafe-200 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-2 text-sm text-cafe-700">
+                            <i data-lucide="calendar" class="w-4 h-4 text-matcha-600"></i>
+                            <span>วันที่นับสต็อก:</span>
+                            <input type="date" id="rawmat-count-date" class="px-3 py-1.5 rounded-lg border border-cafe-300 font-semibold text-cafe-900">
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="clearRawmatInputs()" class="px-3.5 py-2 rounded-xl border border-cafe-300 text-cafe-700 hover:bg-cafe-100 text-xs font-semibold">ล้างค่าที่กรอก</button>
+                            <button onclick="saveRawmatCount()" class="px-5 py-2 rounded-xl bg-matcha-600 hover:bg-matcha-700 text-white text-sm font-bold shadow-md flex items-center gap-2">
+                                <i data-lucide="save" class="w-4 h-4"></i> บันทึกยอดนับ & ส่ง Google Sheet
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl shadow-sm border border-cafe-200 overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-cafe-900 text-white text-xs">
+                                        <th class="p-3.5">รหัส / รายการวัตถุดิบ</th>
+                                        <th class="p-3.5 text-center w-28">จำนวนเต็ม<br><span class="text-[10px] font-normal text-cafe-300">(ถุง/กระป๋อง/ขวด)</span></th>
+                                        <th class="p-3.5 text-center w-28">เศษ (กรัม)<br><span class="text-[10px] font-normal text-cafe-300">(ชั่งจริง)</span></th>
+                                        <th class="p-3.5 text-right w-32 bg-cafe-800">ยอดนับจริง<br><span class="text-[10px] font-normal text-cafe-300">(Actual รวม)</span></th>
+                                        <th class="p-3.5 text-center w-32 bg-amber-900/60">ค่า OH ระบบ<br><span class="text-[10px] font-normal text-amber-200">(กรอกค่า OH)</span></th>
+                                        <th class="p-3.5 text-right w-32 bg-cafe-800">ส่วนต่าง (Diff)<br><span class="text-[10px] font-normal text-cafe-300">(Actual - OH)</span></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rawmat-tbody" class="divide-y divide-cafe-100 text-sm">
+                                    <!-- 16 Items Rendered by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Rawmat History View -->
+                <div id="rawmat-view-history" class="hidden space-y-4">
+                    <div id="rawmat-history-list" class="space-y-4">
+                        <!-- Rendered by JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- TAB 3: BAR RAWMAT STOCK COUNT (27 ITEMS)   -->
+            <!-- ========================================== -->
+            <section id="section-bar" class="main-section hidden space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl shadow-sm border border-cafe-200">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-matcha-100 text-matcha-800 mb-1">
+                            <i data-lucide="package-check" class="w-3.5 h-3.5"></i> เช็กสต็อกหน้าบาร์ 27 รายการ
+                        </span>
+                        <h2 class="text-xl md:text-2xl font-bold text-cafe-900">นับสต็อก Rawmat บาร์ทั้งหมด</h2>
+                        <p class="text-sm text-cafe-600">บันทึกปริมาณวัตถุดิบคงเหลือหน้าบาร์ตามหน่วยนับ (กรัม / ml) พร้อมดูประวัติย้อนหลัง</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="switchBarView('count')" id="bar-btn-count" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-matcha-600 text-white transition">หน้ากรอกนับบาร์</button>
+                        <button onclick="switchBarView('history')" id="bar-btn-history" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-cafe-100 text-cafe-800 hover:bg-cafe-200 transition">ประวัติย้อนหลัง</button>
+                    </div>
+                </div>
+
+                <!-- Bar Count View -->
+                <div id="bar-view-count" class="space-y-4">
+                    <div class="bg-white p-4 rounded-2xl border border-cafe-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                        <div class="relative flex-1 max-w-md">
+                            <input type="text" id="bar-search-input" oninput="filterBarItems()" placeholder="ค้นหารหัส หรือ ชื่อวัตถุดิบบาร์..." 
+                                class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-cafe-300 text-sm outline-none focus:border-matcha-600">
+                            <i data-lucide="search" class="w-4 h-4 text-cafe-400 absolute left-3.5 top-3"></i>
+                        </div>
+                        <div class="flex items-center gap-2 justify-end">
+                            <input type="date" id="bar-count-date" class="px-3 py-2 rounded-xl border border-cafe-300 text-sm font-semibold text-cafe-900">
+                            <button onclick="clearBarInputs()" class="px-3 py-2 rounded-xl border border-cafe-300 text-cafe-700 hover:bg-cafe-100 text-xs font-semibold">ล้างค่า</button>
+                            <button onclick="saveBarCount()" class="px-4 py-2 rounded-xl bg-matcha-600 hover:bg-matcha-700 text-white text-sm font-bold shadow-md flex items-center gap-1.5">
+                                <i data-lucide="save" class="w-4 h-4"></i> บันทึกสต็อกบาร์
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="bar-items-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                        <!-- 27 Bar Items Rendered by JS -->
+                    </div>
+                </div>
+
+                <!-- Bar History View -->
+                <div id="bar-view-history" class="hidden space-y-4">
+                    <div id="bar-history-list" class="space-y-4">
+                        <!-- Rendered by JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- TAB 4: BOTTLE MENU & CALIBRATION CALC      -->
+            <!-- ========================================== -->
+            <section id="section-bottle" class="main-section hidden space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl shadow-sm border border-cafe-200">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 mb-1">
+                            <i data-lucide="calculator" class="w-3.5 h-3.5"></i> คำนวณการใช้วัตถุดิบอัตโนมัติ
+                        </span>
+                        <h2 class="text-xl md:text-2xl font-bold text-cafe-900">คำนวณวัตถุดิบเมนูขวด & เคลียร์หัวชง</h2>
+                        <p class="text-sm text-cafe-600">ใส่จำนวนขวดที่ผลิตหรือจำนวนครั้งที่เคลียร์หัว ระบบจะรวมปริมาณวัตถุดิบทั้งหมดที่ต้องใช้ทันที</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="switchBottleView('calc')" id="bottle-btn-calc" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-matcha-600 text-white transition">หน้าคำนวณสูตร</button>
+                        <button onclick="switchBottleView('history')" id="bottle-btn-history" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-cafe-100 text-cafe-800 hover:bg-cafe-200 transition">ประวัติการผลิต</button>
+                    </div>
+                </div>
+
+                <!-- Bottle Calc View -->
+                <div id="bottle-view-calc" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- Menu Inputs (Left 7 Cols) -->
+                    <div class="lg:col-span-7 space-y-3">
+                        <div class="flex justify-between items-center bg-white px-4 py-3 rounded-xl border border-cafe-200">
+                            <span class="font-bold text-sm text-cafe-900">ระบุจำนวนขวด / ครั้งที่ทำ (13 รายการ)</span>
+                            <button onclick="resetBottleInputs()" class="text-xs text-red-600 hover:underline font-semibold">รีเซ็ตเป็น 0 ทั้งหมด</button>
+                        </div>
+                        <div id="bottle-menu-list" class="space-y-2.5">
+                            <!-- 13 Menu Cards Rendered by JS -->
+                        </div>
+                    </div>
+
+                    <!-- Summary Panel (Right 5 Cols - Sticky) -->
+                    <div class="lg:col-span-5">
+                        <div class="bg-cafe-900 text-white p-6 rounded-2xl shadow-xl sticky top-6 space-y-5">
+                            <div class="flex items-center justify-between border-b border-cafe-700 pb-4">
+                                <div>
+                                    <h3 class="font-bold text-lg text-white">สรุปวัตถุดิบที่ต้องใช้รวม</h3>
+                                    <p class="text-xs text-cafe-300">คำนวณตามสูตรมาตรฐานต่อขวด</p>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-xs text-cafe-300">รวมผลิตทั้งหมด</span>
+                                    <div id="bottle-total-drinks" class="text-xl font-bold text-amber-400">0 ขวด/ครั้ง</div>
+                                </div>
+                            </div>
+
+                            <!-- Ingredients Breakdown -->
+                            <div id="bottle-ingredients-summary" class="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
+                                <div class="text-center py-8 text-cafe-400 text-sm">
+                                    กรอกจำนวนขวดทางด้านซ้าย<br>เพื่อดูสรุปวัตถุดิบที่ต้องใช้
+                                </div>
+                            </div>
+
+                            <div class="pt-3 border-t border-cafe-700 space-y-3">
+                                <div class="flex items-center justify-between text-xs text-cafe-300">
+                                    <span>วันที่บันทึก:</span>
+                                    <input type="date" id="bottle-calc-date" class="bg-cafe-800 border border-cafe-600 rounded-lg px-2.5 py-1 text-white">
+                                </div>
+                                <button onclick="saveBottleProduction()" class="w-full py-3.5 rounded-xl bg-matcha-600 hover:bg-matcha-700 text-white font-bold text-sm shadow-lg transition flex items-center justify-center gap-2">
+                                    <i data-lucide="save" class="w-4 h-4"></i> บันทึกยอดผลิต & ส่ง Google Sheet
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottle History View -->
+                <div id="bottle-view-history" class="hidden space-y-4">
+                    <div id="bottle-history-list" class="space-y-4">
+                        <!-- Rendered by JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- TAB 5: GOOGLE SHEETS & GITHUB GUIDE        -->
+            <!-- ========================================== -->
+            <section id="section-settings" class="main-section hidden space-y-6">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-cafe-200 space-y-5">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-2xl bg-matcha-100 text-matcha-700 flex items-center justify-center">
+                            <i data-lucide="cloud" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-xl font-bold text-cafe-900">เชื่อมต่อฐานข้อมูล Google Sheets</h2>
+                            <p class="text-sm text-cafe-600">บันทึกข้อมูลทุกอย่างขึ้น Google Sheet อัตโนมัติ (ทำงานร่วมกับ GitHub Pages ได้ 100%)</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="block text-sm font-semibold text-cafe-800">Google Apps Script Web App URL</label>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="url" id="gsheet-url-input" placeholder="https://script.google.com/macros/s/AKfycbx.../exec" 
+                                class="flex-1 px-4 py-3 rounded-xl border border-cafe-300 text-sm focus:ring-2 focus:ring-matcha-600 outline-none bg-cafe-50">
+                            <button onclick="saveGoogleSheetUrl()" class="px-5 py-3 rounded-xl bg-matcha-600 hover:bg-matcha-700 text-white font-semibold text-sm transition shrink-0">
+                                บันทึก URL
+                            </button>
+                            <button onclick="testGoogleSheetConnection()" class="px-4 py-3 rounded-xl bg-cafe-800 hover:bg-cafe-900 text-white font-semibold text-sm transition shrink-0">
+                                ทดสอบเชื่อมต่อ
+                            </button>
+                        </div>
+                        <p class="text-xs text-cafe-500">* หากยังไม่ได้ใส่ URL ระบบจะบันทึกข้อมูลไว้ในเบราว์เซอร์ (LocalStorage) ให้ใช้งานได้ทันที</p>
+                    </div>
+                </div>
+
+                <!-- Apps Script Code & Instructions -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-5 bg-white p-6 rounded-2xl shadow-sm border border-cafe-200 space-y-4">
+                        <h3 class="font-bold text-lg text-cafe-900 flex items-center gap-2">
+                            <i data-lucide="book-open" class="w-5 h-5 text-matcha-600"></i> วิธีติดตั้ง Google Sheet & GitHub
+                        </h3>
+                        <ol class="space-y-3 text-sm text-cafe-700 list-decimal list-inside leading-relaxed">
+                            <li>สร้างไฟล์ <strong>Google Sheets</strong> ใหม่ ตั้งชื่อตามต้องการ</li>
+                            <li>ไปที่เมนู <strong>ส่วนขยาย (Extensions) → Apps Script</strong></li>
+                            <li>ลบโค้ดเดิมออกทั้งหมด แล้วกดปุ่ม <strong>คัดลอกโค้ด Code.gs</strong> ทางด้านขวาไปวาง</li>
+                            <li>กดปุ่ม <strong>ทำให้ใช้งานได้ (Deploy) → รายการใหม่ (New deployment)</strong></li>
+                            <li>เลือกประเภทเป็น <strong>เว็บแอป (Web app)</strong>:
+                                <ul class="list-disc list-inside pl-4 mt-1 text-xs text-cafe-600 space-y-1">
+                                    <li>ดำเนินการในฐานะ: <strong>ฉัน (Me)</strong></li>
+                                    <li>ผู้ที่มีสิทธิ์เข้าถึง: <strong>ทุกคน (Anyone)</strong></li>
+                                </ul>
+                            </li>
+                            <li>กด Deploy และคัดลอก <strong>Web app URL</strong> มาวางในช่องด้านบน</li>
+                            <li>สำหรับการอัปโหลดขึ้น <strong>GitHub</strong>: นำไฟล์ <code>index.html</code> นี้ไปอัปโหลดขึ้น Repository แล้วเปิดใช้งาน <strong>GitHub Pages</strong> ได้ทันที</li>
+                        </ol>
+                    </div>
+
+                    <div class="lg:col-span-7 bg-cafe-900 text-cafe-100 p-6 rounded-2xl shadow-sm space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-sm text-amber-300 flex items-center gap-2">
+                                <i data-lucide="code-2" class="w-4 h-4"></i> โค้ด Google Apps Script (Code.gs)
+                            </span>
+                            <button onclick="copyAppsScriptCode()" class="px-3.5 py-1.5 rounded-lg bg-matcha-600 hover:bg-matcha-500 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i> คัดลอกโค้ด
+                            </button>
+                        </div>
+                        <textarea id="apps-script-code" readonly rows="16" class="w-full bg-black/40 text-emerald-300 font-mono text-xs p-4 rounded-xl border border-cafe-700 outline-none leading-relaxed">function doPost(e) {
+  try {
+    var data = JSON.parse(e.postData.contents);
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheetName = data.sheet || "General_Log";
+    var sheet = ss.getSheetByName(sheetName);
+    
+    if (!sheet) {
+      sheet = ss.insertSheet(sheetName);
+      if (data.headers && data.headers.length > 0) {
+        sheet.appendRow(data.headers);
+        sheet.getRange(1, 1, 1, data.headers.length).setFontWeight("bold").setBackground("#E0ECE5");
+      }
+    }
+    
+    if (data.rows && data.rows.length > 0) {
+      data.rows.forEach(function(row) {
+        sheet.appendRow(row);
+      });
+    }
+    
+    return ContentService.createTextOutput(JSON.stringify({ status: "success", message: "Saved to " + sheetName }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ status: "error", message: err.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doGet(e) {
+  return ContentService.createTextOutput(JSON.stringify({ status: "online", app: "CafePro Store Management" }))
+    .setMimeType(ContentService.MimeType.JSON);
+}</textarea>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-cafe-200 flex justify-around items-center py-2 px-1 z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
+        <button onclick="switchMainTab('rtc')" id="mnav-rtc" class="mnav-btn flex flex-col items-center p-1.5 rounded-xl text-matcha-700 font-semibold">
+            <i data-lucide="tag" class="w-5 h-5"></i>
+            <span class="text-[10px] mt-1">ป้าย RTC</span>
+        </button>
+        <button onclick="switchMainTab('rawmat')" id="mnav-rawmat" class="mnav-btn flex flex-col items-center p-1.5 rounded-xl text-cafe-500">
+            <i data-lucide="scale" class="w-5 h-5"></i>
+            <span class="text-[10px] mt-1">นับ Diff</span>
+        </button>
+        <button onclick="switchMainTab('bar')" id="mnav-bar" class="mnav-btn flex flex-col items-center p-1.5 rounded-xl text-cafe-500">
+            <i data-lucide="package-check" class="w-5 h-5"></i>
+            <span class="text-[10px] mt-1">สต็อกบาร์</span>
+        </button>
+        <button onclick="switchMainTab('bottle')" id="mnav-bottle" class="mnav-btn flex flex-col items-center p-1.5 rounded-xl text-cafe-500">
+            <i data-lucide="calculator" class="w-5 h-5"></i>
+            <span class="text-[10px] mt-1">สูตรขวด</span>
+        </button>
+        <button onclick="switchMainTab('settings')" id="mnav-settings" class="mnav-btn flex flex-col items-center p-1.5 rounded-xl text-cafe-500">
+            <i data-lucide="cloud" class="w-5 h-5"></i>
+            <span class="text-[10px] mt-1">ตั้งค่า</span>
+        </button>
+    </nav>
+
+    <script>
+        // =========================================================================
+        // 1. MASTER DATASETS (Exact specifications from user)
+        // =========================================================================
+
+        // Tab 2: 16 Rawmat Items for OH Diff Calculation
+        const RAWMAT_16_LIST = [
+            { code: '20000687', name: 'คอฟฟี่เวิร์คส์ คาเฟ่ซาโบรโซ่ 5kg', unitLabel: 'ถุง + กรัม', packWeight: 5000, hasGrams: true },
+            { code: '20000505', name: 'คอฟฟี่เวิร์คส์ มัชฉะ กรีนที 5kg', unitLabel: 'ถุง + กรัม', packWeight: 5000, hasGrams: true },
+            { code: '20001087', name: 'เอ็กซ์ตราบรูธ ผงโกโก้ 1000g', unitLabel: 'ถุง + กรัม', packWeight: 1000, hasGrams: true },
+            { code: '20000514', name: 'ชาเอิร์ลเกรย์ 100 g x50', unitLabel: 'ถุง + กรัม', packWeight: 100, hasGrams: true },
+            { code: '20000534', name: 'ชาเขียวมะลิ 500 g x16', unitLabel: 'ถุง + กรัม', packWeight: 500, hasGrams: true },
+            { code: '20000808', name: 'ชาผงปรุงสำเร็จ ชาตรามือ 400 กรัม', unitLabel: 'ถุง + กรัม', packWeight: 400, hasGrams: true },
+            { code: '20000517', name: 'ผงครีม 1,000 g x12', unitLabel: 'ถุง + กรัม', packWeight: 1000, hasGrams: true },
+            { code: '20000945', name: 'คาเนชั่นนมข้นหวาน 388g', unitLabel: 'กระป๋อง + กรัม', packWeight: 388, hasGrams: true },
+            { code: '20000944', name: 'คาเนชั่นนมข้นจืด 405g', unitLabel: 'กระป๋อง + กรัม', packWeight: 405, hasGrams: true },
+            { code: '20000619', name: 'ส้มสไลด์เชื่อมอบแห้ง 1000g', unitLabel: 'ถุง + กรัม', packWeight: 1000, hasGrams: true },
+            { code: '20000527', name: 'ผงพุดดิ้งนม 1,000 g', unitLabel: 'ถุง + กรัม', packWeight: 1000, hasGrams: true },
+            { code: '20000864', name: 'ทรอปิก้า คิง มะพร้าวน้ำหอมพร้อมปั่น 185g', unitLabel: 'ถุง + กรัม', packWeight: 185, hasGrams: true },
+            { code: '20000537', name: 'เมจินมสดรสจืด 2 ลิตร สำหรับชงกาแฟ-ชา', unitLabel: 'ขวด', packWeight: 1, hasGrams: false },
+            { code: '20000525', name: 'ไข่มุกดำ 1,000 g x18', unitLabel: 'ถุง + กรัม', packWeight: 1000, hasGrams: true },
+            { code: '20000516', name: 'น้ำเชื่อม 5,000 g x3', unitLabel: 'ถุง', packWeight: 1, hasGrams: false },
+            { code: '20001393', name: 'คอฟฟี่เวิร์คส์ ผงนิชิโอะมัชฉะ 1000g', unitLabel: 'ถุง + กรัม', packWeight: 1000, hasGrams: true }
+        ];
+
+        // Tab 3: 27 Bar Rawmat Items
+        const BAR_RAWMAT_27_LIST = [
+            { code: '20000687', name: 'คอฟฟี่เวิร์คส์ คาเฟ่ซาโบรโซ่ 5kg 500g', unit: 'กรัม' },
+            { code: '20000508', name: 'จิฟฟาด วนิลลา ไซรัป 1lt (1000)', unit: 'ml' },
+            { code: '20000509', name: 'จิฟฟาด คาราเมล ไซรัป 1lt', unit: 'ml' },
+            { code: '20000510', name: 'จิฟฟาด ฮาเซลนัท ไซรัป 1lt', unit: 'ml' },
+            { code: '20000511', name: 'จิฟฟาด คาราเมล ซอส 2lt', unit: 'ml' },
+            { code: '20000513', name: 'จิฟฟาด ดาร์ก ช็อคโกแลต 2lt', unit: 'ml' },
+            { code: '20000517', name: 'ผงครีม 1000 g x12', unit: 'กรัม' },
+            { code: '20000527', name: 'ผงพุดดิ้งนม 1000 g', unit: 'กรัม' },
+            { code: '20000534', name: 'ชาเขียวมะลิ 500 g x16', unit: 'กรัม' },
+            { code: '20000537', name: 'เมจินมสดรสจืด 2 ลิตร สำหรับชงกาแฟ-ชา (2000)', unit: 'ml' },
+            { code: '20000619', name: 'ส้มสไลด์เชื่อมอบแห้ง 1000g', unit: 'กรัม' },
+            { code: '20000803', name: 'เลม่อนสด 1kg', unit: 'กรัม' },
+            { code: '20000863', name: 'น้ำผึ้งเวชพงษ์ 1070g', unit: 'กรัม' },
+            { code: '20000864', name: 'ทรอปิก้า คิง มะพร้าวน้ำหอมพร้อมปั่น 185g', unit: 'กรัม' },
+            { code: '20000928', name: 'เจลลี่บราวน์ชูการ์ 1200 g x6', unit: 'กรัม' },
+            { code: '20000944', name: 'คาร์เนชั่นนมข้นจืด 405g TOPS', unit: 'กรัม' },
+            { code: '20000945', name: 'คาร์เนชั่นครีมเทียมข้นหวาน 388g TOPS', unit: 'กรัม' },
+            { code: '20000961', name: 'น้ำส้ม HPP 1000 ml', unit: 'ml' },
+            { code: '20001072', name: 'ผงมะนาวตราคะนอร์ 400g', unit: 'กรัม' },
+            { code: '20000514', name: 'ชาเอิร์ลเกรย์ 100 g x50', unit: 'กรัม' },
+            { code: '20000808', name: 'ชาผงปรุงสำเร็จ ชาตรามือ 400 กรัม', unit: 'กรัม' },
+            { code: '20001270', name: 'โอเอมบี น้ำผลไม้เข้มข้นพีช 1000ml', unit: 'ml' },
+            { code: '20001271', name: 'โอเอมบี น้ำผลไม้เข้มข้นสตรอว์เบอร์รี่ 1000ml', unit: 'ml' },
+            { code: '20001272', name: 'โอเอมบี น้ำผลไม้เข้มข้นเสาวรส 1000ml', unit: 'ml' },
+            { code: '20001393', name: 'คอฟฟี่เวิร์คส์ ผงนิชิโอะมัชฉะ 1000g', unit: 'กรัม' },
+            { code: '20001513', name: 'คอนยัคกุ 500 g x24', unit: 'กรัม' },
+            { code: '20001087', name: 'เอ็กซ์ตราบรูธ ผงโกโก้', unit: 'กรัม' }
+        ];
+
+        // Tab 4: 13 Bottle Recipes & Calibration
+        const BOTTLE_MENUS = [
+            {
+                id: 'esp_bottle',
+                name: 'เอสเปรสโซ่แบบขวด 220ml',
+                unit: 'ขวด',
+                ingredients: [
+                    { name: 'นมจืด', amount: 45.39, unit: 'ml/g' },
+                    { name: 'กาแฟ', amount: 21.26, unit: 'กรัม' },
+                    { name: 'นมข้นจืด', amount: 57.17, unit: 'ml/g' },
+                    { name: 'นมข้นหวาน', amount: 55.03, unit: 'ml/g' }
+                ]
+            },
+            {
+                id: 'earl_grey_bottle',
+                name: 'ชานมเอิร์ลเกรย์ แบบขวด 220ml',
+                unit: 'ขวด',
+                ingredients: [
+                    { name: 'ชาดำ (เอิร์ลเกรย์)', amount: 7, unit: 'กรัม' },
+                    { name: 'ผงครีม', amount: 56, unit: 'กรัม' }
+                ]
+            },
+            {
+                id: 'thai_tea_bottle',
+                name: 'ชาไทย แบบขวด 220ml',
+                unit: 'ขวด',
+                ingredients: [
+                    { name: 'ผงชาไทย', amount: 25, unit: 'กรัม' },
+                    { name: 'นมข้นจืด', amount: 57.17, unit: 'ml/g' },
+                    { name: 'นมข้นหวาน', amount: 55.03, unit: 'ml/g' }
+                ]
+            },
+            {
+                id: 'strawberry_milk',
+                name: 'นมสดสตอเบอร์รี่',
+                unit: 'ขวด',
+                ingredients: [
+                    { name: 'นมจืด', amount: 201.75, unit: 'ml/g' },
+                    { name: 'น้ำผลไม้เข้มข้นสตอเบอร์รี่', amount: 43, unit: 'กรัม' }
+                ]
+            },
+            {
+                id: 'americano',
+                name: 'อเมริกาโน่',
+                unit: 'ขวด',
+                ingredients: [
+                    { name: 'กาแฟ', amount: 21.26, unit: 'กรัม' }
+                ]
+            },
+            {
+                id: 'latte',
+                name: 'ลาเต้',
+                unit: 'ขวด',
+                ingredients: [
+                    { name: 'นมจืด', amount: 175.53, unit: 'ml/g' },
+                    { name: 'กาแฟ', amount: 21.26, unit: 'กรัม' }
+                ]
+            },
+            {
+                id: 'lemon_tea',
+                name: 'ชามะนาว',
+                unit: 'ขวด',
+                ingredients: [
+                    { name: 'เลม่อนสด', amount: 8, unit: 'กรัม' },
+                    { name: 'ชาไทย', amount: 20, unit: 'กรัม' },
+                    { name: 'ผงมะนาว', amount: 4, unit: 'กรัม' }
+                ]
+            },
+            {
+                id: 'dark_cocoa',
+                name: 'ดาร์กโกโก้',
+                unit: 'ขวด',
+                ingredients: [
+                    { name: 'นมข้นจืด', amount: 83, unit: 'ml/g' },
+                    { name: 'นมข้นหวาน', amount: 33, unit: 'ml/g' },
+                    { name: 'ผงโกโก้', amount: 16, unit: 'กรัม' }
+                ]
+            },
+            {
+                id: 'matcha_latte',
+                name: 'มัทฉะลาเต้',
+                unit: 'ขวด',
+                ingredients: [
+                    { name: 'ผงมัทฉะ', amount: 10, unit: 'กรัม' },
+                    { name: 'นมจืด', amount: 50, unit: 'ml/g' },
+                    { name: 'นมข้นจืด', amount: 83, unit: 'ml/g' }
+                ]
+            },
+            {
+                id: 'honey_lemon',
+                name: 'น้ำผึ้งมะนาวเย็น',
+                unit: 'ขวด',
+                ingredients: [
+                    { name: 'เลม่อนสด', amount: 75, unit: 'กรัม' },
+                    { name: 'น้ำผึ้ง', amount: 60, unit: 'กรัม' }
+                ]
+            },
+            {
+                id: 'orange_juice',
+                name: 'น้ำส้ม',
+                unit: 'ขวด',
+                ingredients: [
+                    { name: 'น้ำส้ม', amount: 250, unit: 'ml' }
+                ]
+            },
+            {
+                id: 'clean_mm1',
+                name: 'เคลียร์หัว mm1',
+                unit: 'ครั้ง',
+                ingredients: [
+                    { name: 'กาแฟ', amount: 5, unit: 'กรัม' }
+                ]
+            },
+            {
+                id: 'clean_mm2',
+                name: 'เคลียร์หัว mm2',
+                unit: 'ครั้ง',
+                ingredients: [
+                    { name: 'กาแฟ', amount: 5, unit: 'กรัม' }
+                ]
+            }
+        ];
+
+        // =========================================================================
+        // 2. STATE MANAGEMENT & LOCALSTORAGE
+        // =========================================================================
+        const STORAGE_KEYS = {
+            PRODUCTS: 'cafepro_master_products_v1',
+            EXPIRY_RECORDS: 'cafepro_expiry_records_v1',
+            RAWMAT_HISTORY: 'cafepro_rawmat_history_v1',
+            BAR_HISTORY: 'cafepro_bar_history_v1',
+            BOTTLE_HISTORY: 'cafepro_bottle_history_v1',
+            GSHEET_URL: 'cafepro_gsheet_url_v1'
+        };
+
+        // Default sample products so user can test barcode immediately
+        const DEFAULT_PRODUCTS = [
+            { barcode: '8850001', name: 'แซนด์วิชแฮมชีส', price: 45 },
+            { barcode: '8850002', name: 'ครัวซองต์เนยสด', price: 55 },
+            { barcode: '8850003', name: 'เค้กช็อกโกแลตหน้านิ่ม', price: 75 },
+            { barcode: '8850004', name: 'พายไก่เห็ดหอม', price: 42 },
+            { barcode: '8850005', name: 'สลัดโรลปูอัด', price: 50 }
+        ];
+
+        let state = {
+            products: [],
+            expiryRecords: [],
+            rawmatHistory: [],
+            barHistory: [],
+            bottleHistory: [],
+            gsheetUrl: '',
+            rtcFilter: 'ALL',
+            selectedRtcProduct: null
+        };
+
+        function loadState() {
+            const savedProducts = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
+            state.products = savedProducts ? JSON.parse(savedProducts) : DEFAULT_PRODUCTS;
+            if (!savedProducts) localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(DEFAULT_PRODUCTS));
+
+            state.expiryRecords = JSON.parse(localStorage.getItem(STORAGE_KEYS.EXPIRY_RECORDS) || '[]');
+            state.rawmatHistory = JSON.parse(localStorage.getItem(STORAGE_KEYS.RAWMAT_HISTORY) || '[]');
+            state.barHistory = JSON.parse(localStorage.getItem(STORAGE_KEYS.BAR_HISTORY) || '[]');
+            state.bottleHistory = JSON.parse(localStorage.getItem(STORAGE_KEYS.BOTTLE_HISTORY) || '[]');
+            state.gsheetUrl = localStorage.getItem(STORAGE_KEYS.GSHEET_URL) || '';
+        }
+
+        function saveState(key, data) {
+            localStorage.setItem(key, JSON.stringify(data));
+        }
+
+        // =========================================================================
+        // 3. UI UTILITIES (Toast, Confirm Modal, Date Helpers)
+        // =========================================================================
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const styles = {
+                success: 'bg-matcha-700 text-white border-matcha-600',
+                warning: 'bg-amber-600 text-white border-amber-500',
+                error: 'bg-red-600 text-white border-red-500',
+                info: 'bg-cafe-900 text-white border-cafe-700'
+            };
+
+            const icons = {
+                success: 'check-circle-2',
+                warning: 'alert-triangle',
+                error: 'x-circle',
+                info: 'info'
+            };
+
+            toast.className = `${styles[type] || styles.info} pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium transform transition-all duration-300 translate-y-0 opacity-100`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type] || 'info'}" class="w-5 h-5 shrink-0"></i>
+                <span class="flex-1">${message}</span>
+            `;
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        function showConfirm(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const okBtn = document.getElementById('confirm-ok-btn');
+            const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+            const cleanup = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                okBtn.onclick = null;
+                cancelBtn.onclick = null;
+            };
+
+            okBtn.onclick = () => {
+                cleanup();
+                onConfirm();
+            };
+            cancelBtn.onclick = cleanup;
+        }
+
+        function getTodayStr() {
+            const d = new Date();
+            const offset = d.getTimezoneOffset() * 60000;
+            return new Date(d - offset).toISOString().split('T')[0];
+        }
+
+        function calculateDaysRemaining(expiryDateStr) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const exp = new Date(expiryDateStr);
+            exp.setHours(0, 0, 0, 0);
+            const diffTime = exp - today;
+            return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        }
+
+        // =========================================================================
+        // 4. GOOGLE SHEETS API INTEGRATION
+        // =========================================================================
+        async function sendToGoogleSheet(sheetName, headers, rows) {
+            if (!state.gsheetUrl) {
+                return { synced: false, reason: 'no_url' };
+            }
+
+            try {
+                // Using text/plain to avoid CORS preflight issues with Google Apps Script
+                await fetch(state.gsheetUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: {
+                        'Content-Type': 'text/plain;charset=utf-8',
+                    },
+                    body: JSON.stringify({
+                        sheet: sheetName,
+                        headers: headers,
+                        rows: rows
+                    })
+                });
+                return { synced: true };
+            } catch (error) {
+                console.error('Google Sheet Sync Error:', error);
+                return { synced: false, reason: error.message };
+            }
+        }
+
+        function updateSyncStatusUI() {
+            const url = state.gsheetUrl;
+            const desktopBadge = document.getElementById('desktop-sync-badge');
+            const desktopUrl = document.getElementById('desktop-sync-url-preview');
+            const mobileStatus = document.getElementById('mobile-sync-status');
+            const mobileDot = document.getElementById('mobile-sync-dot');
+
+            if (url && url.startsWith('http')) {
+                desktopBadge.textContent = 'เชื่อมต่อแล้ว';
+                desktopBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300';
+                desktopUrl.textContent = url;
+                mobileStatus.textContent = 'ซิงค์ Google Sheet อัตโนมัติ';
+                mobileDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 absolute top-1.5 right-1.5 border border-cafe-900';
+            } else {
+                desktopBadge.textContent = 'ยังไม่เชื่อมต่อ';
+                desktopBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-300';
+                desktopUrl.textContent = 'บันทึกในเครื่อง (LocalStorage)';
+                mobileStatus.textContent = 'โหมดออฟไลน์ (Local)';
+                mobileDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 absolute top-1.5 right-1.5 border border-cafe-900';
+            }
+        }
+
+        function saveGoogleSheetUrl() {
+            const input = document.getElementById('gsheet-url-input').value.trim();
+            state.gsheetUrl = input;
+            localStorage.setItem(STORAGE_KEYS.GSHEET_URL, input);
+            updateSyncStatusUI();
+            showToast(input ? 'บันทึก URL Google Sheet เรียบร้อยแล้ว' : 'ล้างค่า URL แล้ว (ใช้โหมดออฟไลน์)', 'success');
+        }
+
+        async function testGoogleSheetConnection() {
+            const url = document.getElementById('gsheet-url-input').value.trim();
+            if (!url) {
+                showToast('กรุณากรอก Google Apps Script Web App URL ก่อน', 'warning');
+                return;
+            }
+            showToast('กำลังส่งข้อมูลทดสอบไปยัง Google Sheet...', 'info');
+            state.gsheetUrl = url;
+            localStorage.setItem(STORAGE_KEYS.GSHEET_URL, url);
+            updateSyncStatusUI();
+
+            const res = await sendToGoogleSheet(
+                'Connection_Test',
+                ['Timestamp', 'Status', 'Message'],
+                [[new Date().toLocaleString('th-TH'), 'CONNECTED', 'ทดสอบเชื่อมต่อจาก CafePro สำเร็จ']]
+            );
+            if (res.synced) {
+                showToast('ส่งคำสั่งเชื่อมต่อสำเร็จ! กรุณาตรวจสอบแท็บ Connection_Test ใน Google Sheet ของคุณ', 'success');
+            } else {
+                showToast('ไม่สามารถเชื่อมต่อได้ กรุณาตรวจสอบ URL อีกครั้ง', 'error');
+            }
+        }
+
+        function copyAppsScriptCode() {
+            const textarea = document.getElementById('apps-script-code');
+            textarea.select();
+            textarea.setSelectionRange(0, 99999);
+            document.execCommand('copy');
+            showToast('คัดลอกโค้ด Code.gs เรียบร้อยแล้ว! นำไปวางใน Apps Script ได้เลย', 'success');
+        }
+
+        // =========================================================================
+        // 5. NAVIGATION CONTROLLER
+        // =========================================================================
+        function switchMainTab(tabName) {
+            // Hide all sections
+            document.querySelectorAll('.main-section').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`section-${tabName}`).classList.remove('hidden');
+
+            // Desktop nav styling
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('tab-active'));
+            const activeDesktopBtn = document.getElementById(`nav-${tabName}`);
+            if (activeDesktopBtn) activeDesktopBtn.classList.add('tab-active');
+
+            // Mobile nav styling
+            document.querySelectorAll('.mnav-btn').forEach(btn => {
+                btn.classList.remove('text-matcha-700', 'font-semibold');
+                btn.classList.add('text-cafe-500');
+            });
+            const activeMobileBtn = document.getElementById(`mnav-${tabName}`);
+            if (activeMobileBtn) {
+                activeMobileBtn.classList.remove('text-cafe-500');
+                activeMobileBtn.classList.add('text-matcha-700', 'font-semibold');
+            }
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // =========================================================================
+        // 6. BARCODE SCANNER (HTML5-QRCODE)
+        // =========================================================================
+        let html5QrCode = null;
+        let scannerTargetInputId = null;
+
+        function startBarcodeScanner(targetInputId) {
+            scannerTargetInputId = targetInputId;
+            const modal = document.getElementById('scanner-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            html5QrCode = new Html5Qrcode("reader");
+            html5QrCode.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 250, height: 150 } },
+                (decodedText) => {
+                    document.getElementById(scannerTargetInputId).value = decodedText;
+                    stopBarcodeScanner();
+                    showToast(`สแกนรหัสสำเร็จ: ${decodedText}`, 'success');
+                    if (scannerTargetInputId === 'rtc-barcode-input') {
+                        lookupBarcodeForExpiry();
+                    }
+                },
+                (errorMessage) => { /* ignore frame errors */ }
+            ).catch(err => {
+                stopBarcodeScanner();
+                showToast('ไม่สามารถเปิดกล้องได้ กรุณาอนุญาตสิทธิ์กล้องหรือพิมพ์รหัสบาร์โค้ด', 'warning');
+            });
+        }
+
+        function stopBarcodeScanner() {
+            const modal = document.getElementById('scanner-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            if (html5QrCode) {
+                html5QrCode.stop().then(() => {
+                    html5QrCode.clear();
+                    html5QrCode = null;
+                }).catch(() => {});
+            }
+        }
+
+        // =========================================================================
+        // 7. TAB 1 LOGIC: RTC & EXPIRY TRACKER
+        // =========================================================================
+        function switchRtcSubTab(sub) {
+            document.querySelectorAll('.rtc-subtab').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`rtc-sub-${sub}`).classList.remove('hidden');
+
+            document.querySelectorAll('.rtc-subbtn').forEach(btn => {
+                btn.classList.remove('subtab-active');
+                btn.classList.add('text-cafe-600');
+            });
+            const activeBtn = document.getElementById(`rtc-subbtn-${sub}`);
+            activeBtn.classList.add('subtab-active');
+            activeBtn.classList.remove('text-cafe-600');
+
+            if (sub === 'report') renderRtcReport();
+            if (sub === 'products') renderMasterProducts();
+        }
+
+        function lookupBarcodeForExpiry() {
+            const code = document.getElementById('rtc-barcode-input').value.trim();
+            if (!code) {
+                showToast('กรุณากรอกหรือสแกนรหัสบาร์โค้ด', 'warning');
+                return;
+            }
+
+            const found = state.products.find(p => p.barcode === code);
+            const nameEl = document.getElementById('rtc-found-name');
+            const priceEl = document.getElementById('rtc-found-price');
+            const alertEl = document.getElementById('rtc-not-found-alert');
+
+            if (found) {
+                state.selectedRtcProduct = found;
+                nameEl.textContent = `${found.name} (${found.barcode})`;
+                priceEl.textContent = `${Number(found.price).toFixed(2)} ฿`;
+                alertEl.classList.add('hidden');
+                previewRtcCalculation();
+                document.getElementById('rtc-expiry-date').focus();
+            } else {
+                state.selectedRtcProduct = null;
+                nameEl.textContent = `ไม่พบสินค้า (${code})`;
+                priceEl.textContent = `0.00 ฿`;
+                alertEl.classList.remove('hidden');
+                document.getElementById('rtc-live-preview').classList.add('hidden');
+            }
+        }
+
+        function quickAddMissingProduct() {
+            const code = document.getElementById('rtc-barcode-input').value.trim();
+            switchRtcSubTab('products');
+            document.getElementById('prod-barcode').value = code;
+            document.getElementById('prod-name').focus();
+        }
+
+        function getRtcStatusInfo(daysLeft, originalPrice) {
+            if (daysLeft < 0) {
+                return {
+                    code: 'EXPIRED',
+                    label: 'หมดอายุแล้ว (ตัดทิ้ง)',
+                    discountPct: 100,
+                    finalPrice: 0,
+                    badgeClass: 'bg-stone-800 text-white',
+                    boxClass: 'bg-stone-100 border-stone-400 text-stone-900'
+                };
+            } else if (daysLeft <= 15) {
+                return {
+                    code: 'RTC50',
+                    label: 'ติดป้าย RTC 50%',
+                    discountPct: 50,
+                    finalPrice: originalPrice * 0.5,
+                    badgeClass: 'bg-red-600 text-white',
+                    boxClass: 'bg-red-50 border-red-400 text-red-950'
+                };
+            } else if (daysLeft <= 30) {
+                return {
+                    code: 'RTC30',
+                    label: 'ติดป้าย RTC 30%',
+                    discountPct: 30,
+                    finalPrice: originalPrice * 0.7,
+                    badgeClass: 'bg-amber-500 text-white',
+                    boxClass: 'bg-amber-50 border-amber-400 text-amber-950'
+                };
+            } else {
+                return {
+                    code: 'NORMAL',
+                    label: 'ปกติ (ยังไม่ถึงเกณฑ์ RTC)',
+                    discountPct: 0,
+                    finalPrice: originalPrice,
+                    badgeClass: 'bg-emerald-600 text-white',
+                    boxClass: 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                };
+            }
+        }
+
+        function previewRtcCalculation() {
+            const expDate = document.getElementById('rtc-expiry-date').value;
+            const previewBox = document.getElementById('rtc-live-preview');
+
+            if (!expDate || !state.selectedRtcProduct) {
+                previewBox.classList.add('hidden');
+                return;
+            }
+
+            const daysLeft = calculateDaysRemaining(expDate);
+            const info = getRtcStatusInfo(daysLeft, state.selectedRtcProduct.price);
+
+            previewBox.className = `p-4 rounded-xl border-2 transition-all ${info.boxClass}`;
+            document.getElementById('rtc-preview-badge').className = `inline-block px-3 py-1 rounded-lg text-xs font-bold mb-1 ${info.badgeClass}`;
+            document.getElementById('rtc-preview-badge').textContent = info.label;
+            document.getElementById('rtc-preview-days').textContent = daysLeft < 0 
+                ? `เลยวันหมดอายุมาแล้ว ${Math.abs(daysLeft)} วัน` 
+                : `เหลืออายุอีก ${daysLeft} วัน`;
+            document.getElementById('rtc-preview-newprice').textContent = `${info.finalPrice.toFixed(2)} ฿`;
+            previewBox.classList.remove('hidden');
+        }
+
+        async function saveExpiryRecord() {
+            if (!state.selectedRtcProduct) {
+                showToast('กรุณายิงบาร์โค้ดและเลือกสินค้าจากสต็อกก่อน', 'warning');
+                return;
+            }
+            const expDate = document.getElementById('rtc-expiry-date').value;
+            if (!expDate) {
+                showToast('กรุณาระบุวันหมดอายุของสินค้า', 'warning');
+                return;
+            }
+            const qty = parseInt(document.getElementById('rtc-qty-input').value) || 1;
+            const daysLeft = calculateDaysRemaining(expDate);
+            const info = getRtcStatusInfo(daysLeft, state.selectedRtcProduct.price);
+
+            const record = {
+                id: Date.now().toString(),
+                recordedAt: new Date().toLocaleString('th-TH'),
+                barcode: state.selectedRtcProduct.barcode,
+                name: state.selectedRtcProduct.name,
+                originalPrice: Number(state.selectedRtcProduct.price),
+                expiryDate: expDate,
+                qty: qty,
+                labeled: false
+            };
+
+            state.expiryRecords.unshift(record);
+            saveState(STORAGE_KEYS.EXPIRY_RECORDS, state.expiryRecords);
+
+            // Alert Staff Immediately based on rule
+            if (info.code === 'RTC50') {
+                showToast(`⚠️ แจ้งเตือนด่วน! เหลือ ${daysLeft} วัน -> ให้พนักงานติดป้าย RTC 50% ทันที!`, 'error');
+            } else if (info.code === 'RTC30') {
+                showToast(`🔔 แจ้งเตือน! เหลือ ${daysLeft} วัน -> ให้พนักงานติดป้าย RTC 30%`, 'warning');
+            } else if (info.code === 'EXPIRED') {
+                showToast(`❌ สินค้าหมดอายุแล้ว! กรุณานำออกจากชั้นวางทันที`, 'error');
+            } else {
+                showToast(`บันทึกวันหมดอายุเรียบร้อย (เหลือ ${daysLeft} วัน)`, 'success');
+            }
+
+            // Sync to Google Sheet
+            sendToGoogleSheet(
+                'RTC_Expiry',
+                ['วันที่บันทึก', 'บาร์โค้ด', 'ชื่อสินค้า', 'ราคาปกติ', 'วันหมดอายุ', 'จำนวน', 'วันคงเหลือ', 'สถานะป้าย', 'ราคาหลังลด'],
+                [[record.recordedAt, record.barcode, record.name, record.originalPrice, record.expiryDate, record.qty, daysLeft, info.label, info.finalPrice.toFixed(2)]]
+            );
+
+            // Reset input for next rapid scan
+            document.getElementById('rtc-barcode-input').value = '';
+            document.getElementById('rtc-qty-input').value = '1';
+            document.getElementById('rtc-live-preview').classList.add('hidden');
+            document.getElementById('rtc-found-name').textContent = '- กรุณายิงบาร์โค้ดสินค้า -';
+            document.getElementById('rtc-found-price').textContent = '0.00 ฿';
+            state.selectedRtcProduct = null;
+            document.getElementById('rtc-barcode-input').focus();
+
+            updateRtcDashboardStats();
+            renderRecentRtcScans();
+        }
+
+        function updateRtcDashboardStats() {
+            let c30 = 0, c50 = 0, cExp = 0;
+            state.expiryRecords.forEach(rec => {
+                const days = calculateDaysRemaining(rec.expiryDate);
+                if (days < 0) cExp++;
+                else if (days <= 15) c50++;
+                else if (days <= 30) c30++;
+            });
+
+            document.getElementById('stat-rtc30').textContent = c30;
+            document.getElementById('stat-rtc50').textContent = c50;
+            document.getElementById('stat-expired').textContent = cExp;
+
+            const totalAction = c30 + c50 + cExp;
+            const badge = document.getElementById('rtc-badge-count');
+            if (totalAction > 0) {
+                badge.textContent = totalAction;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function renderRecentRtcScans() {
+            const container = document.getElementById('rtc-recent-list');
+            const recent = state.expiryRecords.slice(0, 5);
+            if (recent.length === 0) {
+                container.innerHTML = `<div class="text-center py-6 text-cafe-400 text-xs">ยังไม่มีประวัติการสแกน</div>`;
+                return;
+            }
+            container.innerHTML = recent.map(rec => {
+                const days = calculateDaysRemaining(rec.expiryDate);
+                const info = getRtcStatusInfo(days, rec.originalPrice);
+                return `
+                    <div class="p-3 rounded-xl bg-cafe-50 border border-cafe-100 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="font-semibold text-cafe-900 truncate">${rec.name}</div>
+                            <div class="text-xs text-cafe-500">EXP: ${rec.expiryDate} (${days < 0 ? 'เลยกำหนด' : days + ' วัน'})</div>
+                        </div>
+                        <span class="px-2 py-1 rounded-lg text-[11px] font-bold shrink-0 ${info.badgeClass}">${info.code === 'NORMAL' ? 'ปกติ' : info.code}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function filterRtcReport(filterType) {
+            state.rtcFilter = filterType;
+            document.querySelectorAll('.rtc-filter-btn').forEach(btn => {
+                if (btn.dataset.filter === filterType) {
+                    btn.classList.add('ring-2', 'ring-offset-1', 'ring-cafe-900');
+                } else {
+                    btn.classList.remove('ring-2', 'ring-offset-1', 'ring-cafe-900');
+                }
+            });
+            renderRtcReport();
+        }
+
+        function renderRtcReport() {
+            const tbody = document.getElementById('rtc-report-tbody');
+            const filtered = state.expiryRecords.filter(rec => {
+                const days = calculateDaysRemaining(rec.expiryDate);
+                const info = getRtcStatusInfo(days, rec.originalPrice);
+                if (state.rtcFilter === 'ALL') return true;
+                return info.code === state.rtcFilter;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-cafe-400">ไม่พบรายการสินค้าตามเงื่อนไขที่เลือก</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(rec => {
+                const days = calculateDaysRemaining(rec.expiryDate);
+                const info = getRtcStatusInfo(days, rec.originalPrice);
+                return `
+                    <tr class="hover:bg-cafe-50/70 transition ${rec.labeled ? 'opacity-60' : ''}">
+                        <td class="p-3">
+                            <div class="font-bold text-cafe-900">${rec.name}</div>
+                            <div class="text-xs text-cafe-500 font-mono">${rec.barcode}</div>
+                        </td>
+                        <td class="p-3 font-medium text-cafe-800">${rec.expiryDate}</td>
+                        <td class="p-3 text-center font-bold ${days <= 15 ? 'text-red-600' : (days <= 30 ? 'text-amber-600' : 'text-emerald-700')}">
+                            ${days < 0 ? `เลย ${Math.abs(days)} วัน` : `${days} วัน`}
+                        </td>
+                        <td class="p-3 text-center font-semibold">${rec.qty}</td>
+                        <td class="p-3 text-right">
+                            <span class="text-xs line-through text-cafe-400">${rec.originalPrice.toFixed(2)}</span>
+                            <span class="font-bold text-matcha-700 ml-1">${info.finalPrice.toFixed(2)} ฿</span>
+                        </td>
+                        <td class="p-3 text-center">
+                            <span class="px-2.5 py-1 rounded-lg text-xs font-bold inline-block ${info.badgeClass}">${info.label}</span>
+                        </td>
+                        <td class="p-3 text-center">
+                            <div class="flex items-center justify-center gap-1.5">
+                                <button onclick="toggleRtcLabeled('${rec.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border ${rec.labeled ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-cafe-700 border-cafe-300 hover:bg-cafe-100'}" title="ยืนยันการติดป้าย">
+                                    ${rec.labeled ? '✓ ติดป้ายแล้ว' : 'ติดป้าย'}
+                                </button>
+                                <button onclick="deleteExpiryRecord('${rec.id}')" class="p-1.5 rounded-lg text-red-500 hover:bg-red-50" title="ลบรายการ">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function toggleRtcLabeled(id) {
+            const idx = state.expiryRecords.findIndex(r => r.id === id);
+            if (idx > -1) {
+                state.expiryRecords[idx].labeled = !state.expiryRecords[idx].labeled;
+                saveState(STORAGE_KEYS.EXPIRY_RECORDS, state.expiryRecords);
+                renderRtcReport();
+                showToast(state.expiryRecords[idx].labeled ? 'ยืนยันติดป้ายเรียบร้อย' : 'ยกเลิกสถานะติดป้าย', 'info');
+            }
+        }
+
+        function deleteExpiryRecord(id) {
+            showConfirm('ลบรายการวันหมดอายุ', 'ต้องการลบรายการนี้ออกจากรายงาน RTC ใช่หรือไม่?', () => {
+                state.expiryRecords = state.expiryRecords.filter(r => r.id !== id);
+                saveState(STORAGE_KEYS.EXPIRY_RECORDS, state.expiryRecords);
+                updateRtcDashboardStats();
+                renderRtcReport();
+                renderRecentRtcScans();
+                showToast('ลบรายการเรียบร้อยแล้ว', 'success');
+            });
+        }
+
+        async function syncAllRtcToSheet() {
+            if (!state.gsheetUrl) {
+                showToast('กรุณาตั้งค่า Google Sheet URL ในเมนูตั้งค่าก่อน', 'warning');
+                return;
+            }
+            if (state.expiryRecords.length === 0) {
+                showToast('ไม่มีข้อมูลสำหรับซิงค์', 'warning');
+                return;
+            }
+            const rows = state.expiryRecords.map(rec => {
+                const days = calculateDaysRemaining(rec.expiryDate);
+                const info = getRtcStatusInfo(days, rec.originalPrice);
+                return [new Date().toLocaleString('th-TH'), rec.barcode, rec.name, rec.originalPrice, rec.expiryDate, rec.qty, days, info.label, info.finalPrice.toFixed(2)];
+            });
+            await sendToGoogleSheet('RTC_Report_Export', ['เวลาซิงค์', 'บาร์โค้ด', 'ชื่อสินค้า', 'ราคาปกติ', 'วันหมดอายุ', 'จำนวน', 'วันคงเหลือ', 'สถานะป้าย', 'ราคาหลังลด'], rows);
+            showToast(`ซิงค์ข้อมูลรายงาน RTC จำนวน ${rows.length} รายการขึ้น Google Sheet สำเร็จ!`, 'success');
+        }
+
+        // Master Product Stock Management
+        function saveMasterProduct() {
+            const barcode = document.getElementById('prod-barcode').value.trim();
+            const name = document.getElementById('prod-name').value.trim();
+            const price = parseFloat(document.getElementById('prod-price').value);
+
+            if (!barcode || !name || isNaN(price) || price < 0) {
+                showToast('กรุณากรอกบาร์โค้ด ชื่อสินค้า และราคาให้ครบถ้วน', 'warning');
+                return;
+            }
+
+            const existingIndex = state.products.findIndex(p => p.barcode === barcode);
+            if (existingIndex > -1) {
+                state.products[existingIndex] = { barcode, name, price };
+                showToast(`อัปเดตข้อมูลสินค้า "${name}" เรียบร้อย`, 'success');
+            } else {
+                state.products.unshift({ barcode, name, price });
+                showToast(`เพิ่มสินค้า "${name}" เข้าสต็อกเรียบร้อย`, 'success');
+            }
+
+            saveState(STORAGE_KEYS.PRODUCTS, state.products);
+            renderMasterProducts();
+
+            // Sync Product Master to Google Sheet
+            sendToGoogleSheet('Product_Master', ['บาร์โค้ด', 'ชื่อสินค้า', 'ราคาปกติ'], [[barcode, name, price]]);
+
+            document.getElementById('prod-barcode').value = '';
+            document.getElementById('prod-name').value = '';
+            document.getElementById('prod-price').value = '';
+        }
+
+        function renderMasterProducts() {
+            const query = (document.getElementById('master-search')?.value || '').toLowerCase();
+            const filtered = state.products.filter(p => p.barcode.toLowerCase().includes(query) || p.name.toLowerCase().includes(query));
+            document.getElementById('master-prod-count').textContent = state.products.length;
+
+            const tbody = document.getElementById('master-prod-tbody');
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-cafe-400">ไม่พบข้อมูลสินค้า</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(p => `
+                <tr class="hover:bg-cafe-50">
+                    <td class="p-3 font-mono text-xs font-semibold text-cafe-700">${p.barcode}</td>
+                    <td class="p-3 font-medium text-cafe-900">${p.name}</td>
+                    <td class="p-3 text-right font-bold text-matcha-700">${Number(p.price).toFixed(2)} ฿</td>
+                    <td class="p-3 text-center">
+                        <button onclick="editMasterProduct('${p.barcode}')" class="p-1.5 text-cafe-600 hover:text-cafe-900" title="แก้ไข">
+                            <i data-lucide="edit-3" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="deleteMasterProduct('${p.barcode}')" class="p-1.5 text-red-500 hover:text-red-700" title="ลบ">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function editMasterProduct(barcode) {
+            const prod = state.products.find(p => p.barcode === barcode);
+            if (prod) {
+                document.getElementById('prod-barcode').value = prod.barcode;
+                document.getElementById('prod-name').value = prod.name;
+                document.getElementById('prod-price').value = prod.price;
+                document.getElementById('prod-name').focus();
+            }
+        }
+
+        function deleteMasterProduct(barcode) {
+            showConfirm('ลบสินค้าจากสต็อก', `ยืนยันการลบรหัสบาร์โค้ด ${barcode} ออกจากฐานข้อมูล?`, () => {
+                state.products = state.products.filter(p => p.barcode !== barcode);
+                saveState(STORAGE_KEYS.PRODUCTS, state.products);
+                renderMasterProducts();
+                showToast('ลบสินค้าเรียบร้อย', 'success');
+            });
+        }
+
+        // =========================================================================
+        // 8. TAB 2 LOGIC: RAWMAT COUNT & OH DIFF (16 ITEMS)
+        // =========================================================================
+        function renderRawmatTable() {
+            const tbody = document.getElementById('rawmat-tbody');
+            tbody.innerHTML = RAWMAT_16_LIST.map((item, idx) => `
+                <tr class="hover:bg-cafe-50/80 transition">
+                    <td class="p-3">
+                        <div class="text-xs font-mono text-cafe-500">${item.code}</div>
+                        <div class="font-semibold text-cafe-900">${item.name}</div>
+                        <div class="text-[11px] text-matcha-700">หน่วย: ${item.unitLabel} ${item.hasGrams ? `(1 หน่วยเต็ม = ${item.packWeight}g)` : ''}</div>
+                    </td>
+                    <td class="p-2.5 text-center">
+                        <input type="number" id="rm-pack-${idx}" min="0" step="1" placeholder="0" oninput="recalcRawmatRow(${idx})"
+                            class="w-full text-center py-2 px-2 rounded-xl border border-cafe-300 font-bold text-cafe-900 focus:ring-2 focus:ring-matcha-600 outline-none bg-white">
+                    </td>
+                    <td class="p-2.5 text-center">
+                        ${item.hasGrams ? `
+                            <input type="number" id="rm-gram-${idx}" min="0" step="any" placeholder="0" oninput="recalcRawmatRow(${idx})"
+                                class="w-full text-center py-2 px-2 rounded-xl border border-cafe-300 font-bold text-cafe-900 focus:ring-2 focus:ring-matcha-600 outline-none bg-white">
+                        ` : `<span class="text-xs text-cafe-400">- ไม่มีเศษกรัม -</span>`}
+                    </td>
+                    <td class="p-3 text-right font-bold text-cafe-900 bg-cafe-50/70" id="rm-actual-${idx}">
+                        0 ${item.hasGrams ? 'g' : item.unitLabel}
+                    </td>
+                    <td class="p-2.5 text-center bg-amber-50/40">
+                        <input type="number" id="rm-oh-${idx}" step="any" placeholder="กรอก OH" oninput="recalcRawmatRow(${idx})"
+                            class="w-full text-center py-2 px-2 rounded-xl border border-amber-300 font-bold text-amber-950 focus:ring-2 focus:ring-amber-500 outline-none bg-white">
+                    </td>
+                    <td class="p-3 text-right font-bold bg-cafe-50/70" id="rm-diff-${idx}">
+                        <span class="text-cafe-400">-</span>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function recalcRawmatRow(idx) {
+            const item = RAWMAT_16_LIST[idx];
+            const packs = parseFloat(document.getElementById(`rm-pack-${idx}`).value) || 0;
+            const grams = item.hasGrams ? (parseFloat(document.getElementById(`rm-gram-${idx}`).value) || 0) : 0;
+            const ohValRaw = document.getElementById(`rm-oh-${idx}`).value;
+
+            const actualTotal = (packs * item.packWeight) + grams;
+            const unitSuffix = item.hasGrams ? ' g' : ` ${item.unitLabel}`;
+            document.getElementById(`rm-actual-${idx}`).textContent = `${actualTotal.toLocaleString()} ${unitSuffix}`;
+
+            const diffEl = document.getElementById(`rm-diff-${idx}`);
+            if (ohValRaw === '') {
+                diffEl.innerHTML = `<span class="text-cafe-400">-</span>`;
+            } else {
+                const ohVal = parseFloat(ohValRaw) || 0;
+                const diff = actualTotal - ohVal;
+                const sign = diff > 0 ? '+' : '';
+                const colorClass = diff === 0 ? 'text-emerald-600' : (diff > 0 ? 'text-blue-600' : 'text-red-600');
+                diffEl.innerHTML = `<span class="${colorClass}">${sign}${diff.toLocaleString(undefined, { maximumFractionDigits: 2 })}${unitSuffix}</span>`;
+            }
+        }
+
+        function clearRawmatInputs() {
+            showConfirm('ล้างข้อมูลที่กรอก', 'ต้องการล้างตัวเลขที่กรอกในตารางนับ Rawmat ทั้งหมดใช่หรือไม่?', () => {
+                RAWMAT_16_LIST.forEach((item, idx) => {
+                    document.getElementById(`rm-pack-${idx}`).value = '';
+                    if (item.hasGrams) document.getElementById(`rm-gram-${idx}`).value = '';
+                    document.getElementById(`rm-oh-${idx}`).value = '';
+                    recalcRawmatRow(idx);
+                });
+                showToast('ล้างค่าเรียบร้อย', 'info');
+            });
+        }
+
+        async function saveRawmatCount() {
+            const countDate = document.getElementById('rawmat-count-date').value || getTodayStr();
+            const itemsData = [];
+            const sheetRows = [];
+
+            RAWMAT_16_LIST.forEach((item, idx) => {
+                const packs = parseFloat(document.getElementById(`rm-pack-${idx}`).value) || 0;
+                const grams = item.hasGrams ? (parseFloat(document.getElementById(`rm-gram-${idx}`).value) || 0) : 0;
+                const ohRaw = document.getElementById(`rm-oh-${idx}`).value;
+                const oh = ohRaw !== '' ? parseFloat(ohRaw) : null;
+                const actual = (packs * item.packWeight) + grams;
+                const diff = oh !== null ? (actual - oh) : null;
+
+                if (packs > 0 || grams > 0 || oh !== null) {
+                    itemsData.push({
+                        code: item.code,
+                        name: item.name,
+                        unitLabel: item.unitLabel,
+                        hasGrams: item.hasGrams,
+                        packs,
+                        grams,
+                        actual,
+                        oh,
+                        diff
+                    });
+                    sheetRows.push([
+                        countDate,
+                        new Date().toLocaleTimeString('th-TH'),
+                        item.code,
+                        item.name,
+                        packs,
+                        grams,
+                        actual,
+                        oh !== null ? oh : '-',
+                        diff !== null ? diff : '-'
+                    ]);
+                }
+            });
+
+            if (itemsData.length === 0) {
+                showToast('กรุณากรอกข้อมูลอย่างน้อย 1 รายการก่อนบันทึก', 'warning');
+                return;
+            }
+
+            const record = {
+                id: Date.now().toString(),
+                date: countDate,
+                timestamp: new Date().toLocaleString('th-TH'),
+                items: itemsData
+            };
+
+            state.rawmatHistory.unshift(record);
+            saveState(STORAGE_KEYS.RAWMAT_HISTORY, state.rawmatHistory);
+
+            await sendToGoogleSheet(
+                'Rawmat_Count_Diff',
+                ['วันที่นับ', 'เวลา', 'รหัสสินค้า', 'ชื่อวัตถุดิบ', 'จำนวนเต็ม', 'เศษกรัม', 'ยอดนับจริง (Actual)', 'ค่า OH', 'ส่วนต่าง (Diff)'],
+                sheetRows
+            );
+
+            showToast(`บันทึกยอดนับ Rawmat (${itemsData.length} รายการ) เรียบร้อยแล้ว!`, 'success');
+        }
+
+        function switchRawmatView(view) {
+            if (view === 'count') {
+                document.getElementById('rawmat-view-count').classList.remove('hidden');
+                document.getElementById('rawmat-view-history').classList.add('hidden');
+                document.getElementById('rawmat-btn-count').className = 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-matcha-600 text-white transition';
+                document.getElementById('rawmat-btn-history').className = 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-cafe-100 text-cafe-800 hover:bg-cafe-200 transition';
+            } else {
+                document.getElementById('rawmat-view-count').classList.add('hidden');
+                document.getElementById('rawmat-view-history').classList.remove('hidden');
+                document.getElementById('rawmat-btn-history').className = 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-matcha-600 text-white transition';
+                document.getElementById('rawmat-btn-count').className = 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-cafe-100 text-cafe-800 hover:bg-cafe-200 transition';
+                renderRawmatHistory();
+            }
+        }
+
+        function renderRawmatHistory() {
+            const container = document.getElementById('rawmat-history-list');
+            if (state.rawmatHistory.length === 0) {
+                container.innerHTML = `<div class="bg-white p-10 rounded-2xl border border-cafe-200 text-center text-cafe-400">ยังไม่มีประวัติการนับ Rawmat</div>`;
+                return;
+            }
+
+            container.innerHTML = state.rawmatHistory.map(rec => `
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-cafe-200 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cafe-100 pb-3">
+                        <div>
+                            <span class="px-2.5 py-1 rounded-lg bg-matcha-100 text-matcha-800 text-xs font-bold">วันที่นับ: ${rec.date}</span>
+                            <span class="text-xs text-cafe-500 ml-2">บันทึกเมื่อ ${rec.timestamp}</span>
+                        </div>
+                        <button onclick="deleteRawmatHistory('${rec.id}')" class="text-xs text-red-500 hover:underline flex items-center gap-1">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> ลบประวัตินี้
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="bg-cafe-50 text-cafe-600">
+                                    <th class="p-2">รหัส / รายการ</th>
+                                    <th class="p-2 text-center">นับได้ (เต็ม + เศษ)</th>
+                                    <th class="p-2 text-right">Actual รวม</th>
+                                    <th class="p-2 text-right">OH</th>
+                                    <th class="p-2 text-right">Diff</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-cafe-100">
+                                ${rec.items.map(it => {
+                                    const unit = it.hasGrams ? 'g' : it.unitLabel;
+                                    const diffStr = it.diff !== null ? `${it.diff > 0 ? '+' : ''}${it.diff.toLocaleString()} ${unit}` : '-';
+                                    const diffColor = it.diff === null ? 'text-cafe-400' : (it.diff === 0 ? 'text-emerald-600' : (it.diff > 0 ? 'text-blue-600' : 'text-red-600'));
+                                    return `
+                                        <tr>
+                                            <td class="p-2 font-medium text-cafe-900">${it.code} - ${it.name}</td>
+                                            <td class="p-2 text-center text-cafe-600">${it.packs} (${it.hasGrams ? it.grams + 'g' : '-'})</td>
+                                            <td class="p-2 text-right font-bold">${it.actual.toLocaleString()} ${unit}</td>
+                                            <td class="p-2 text-right">${it.oh !== null ? it.oh.toLocaleString() : '-'}</td>
+                                            <td class="p-2 text-right font-bold ${diffColor}">${diffStr}</td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function deleteRawmatHistory(id) {
+            showConfirm('ลบประวัติการนับ', 'ยืนยันการลบประวัติการนับสต็อกชุดนี้?', () => {
+                state.rawmatHistory = state.rawmatHistory.filter(r => r.id !== id);
+                saveState(STORAGE_KEYS.RAWMAT_HISTORY, state.rawmatHistory);
+                renderRawmatHistory();
+                showToast('ลบประวัติเรียบร้อย', 'success');
+            });
+        }
+
+        // =========================================================================
+        // 9. TAB 3 LOGIC: BAR RAWMAT STOCK COUNT (27 ITEMS)
+        // =========================================================================
+        function renderBarItemsGrid() {
+            const container = document.getElementById('bar-items-grid');
+            container.innerHTML = BAR_RAWMAT_27_LIST.map((item, idx) => `
+                <div class="bar-item-card bg-white p-4 rounded-2xl shadow-sm border border-cafe-200 flex flex-col justify-between gap-3 transition hover:border-matcha-600" data-search="${item.code} ${item.name.toLowerCase()}">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <span class="text-xs font-mono px-2 py-0.5 rounded bg-cafe-100 text-cafe-700 font-semibold">${item.code}</span>
+                            <span class="text-xs font-bold text-matcha-700 bg-matcha-50 px-2 py-0.5 rounded-full">หน่วย: ${item.unit}</span>
+                        </div>
+                        <h4 class="font-semibold text-sm text-cafe-900 leading-snug">${item.name}</h4>
+                    </div>
+                    <div class="flex items-center gap-2 pt-2 border-t border-cafe-100">
+                        <button onclick="adjustBarQty(${idx}, -100)" class="px-2.5 py-2 rounded-xl bg-cafe-100 hover:bg-cafe-200 text-cafe-800 text-xs font-bold">-100</button>
+                        <div class="relative flex-1">
+                            <input type="number" id="bar-qty-${idx}" step="any" min="0" placeholder="0"
+                                class="w-full text-center py-2 pr-10 pl-2 rounded-xl border border-cafe-300 font-bold text-cafe-900 focus:ring-2 focus:ring-matcha-600 outline-none">
+                            <span class="text-[11px] text-cafe-400 absolute right-2.5 top-2.5">${item.unit}</span>
+                        </div>
+                        <button onclick="adjustBarQty(${idx}, 100)" class="px-2.5 py-2 rounded-xl bg-cafe-100 hover:bg-cafe-200 text-cafe-800 text-xs font-bold">+100</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function adjustBarQty(idx, delta) {
+            const input = document.getElementById(`bar-qty-${idx}`);
+            const current = parseFloat(input.value) || 0;
+            const next = Math.max(0, current + delta);
+            input.value = next === 0 ? '' : next;
+        }
+
+        function filterBarItems() {
+            const query = document.getElementById('bar-search-input').value.toLowerCase().trim();
+            document.querySelectorAll('.bar-item-card').forEach(card => {
+                if (card.dataset.search.includes(query)) {
+                    card.classList.remove('hidden');
+                } else {
+                    card.classList.add('hidden');
+                }
+            });
+        }
+
+        function clearBarInputs() {
+            showConfirm('ล้างค่าสต็อกบาร์', 'ต้องการล้างตัวเลขที่กรอกในหน้าบาร์ทั้งหมดใช่หรือไม่?', () => {
+                BAR_RAWMAT_27_LIST.forEach((_, idx) => {
+                    document.getElementById(`bar-qty-${idx}`).value = '';
+                });
+                showToast('ล้างค่าเรียบร้อย', 'info');
+            });
+        }
+
+        async function saveBarCount() {
+            const countDate = document.getElementById('bar-count-date').value || getTodayStr();
+            const countedItems = [];
+            const sheetRows = [];
+
+            BAR_RAWMAT_27_LIST.forEach((item, idx) => {
+                const rawVal = document.getElementById(`bar-qty-${idx}`).value;
+                if (rawVal !== '' && parseFloat(rawVal) >= 0) {
+                    const qty = parseFloat(rawVal);
+                    countedItems.push({
+                        code: item.code,
+                        name: item.name,
+                        qty: qty,
+                        unit: item.unit
+                    });
+                    sheetRows.push([
+                        countDate,
+                        new Date().toLocaleTimeString('th-TH'),
+                        item.code,
+                        item.name,
+                        qty,
+                        item.unit
+                    ]);
+                }
+            });
+
+            if (countedItems.length === 0) {
+                showToast('กรุณากรอกจำนวนวัตถุดิบหน้าบาร์อย่างน้อย 1 รายการ', 'warning');
+                return;
+            }
+
+            const record = {
+                id: Date.now().toString(),
+                date: countDate,
+                timestamp: new Date().toLocaleString('th-TH'),
+                items: countedItems
+            };
+
+            state.barHistory.unshift(record);
+            saveState(STORAGE_KEYS.BAR_HISTORY, state.barHistory);
+
+            await sendToGoogleSheet(
+                'Bar_Rawmat_Stock',
+                ['วันที่นับ', 'เวลา', 'รหัสสินค้า', 'ชื่อวัตถุดิบ', 'จำนวนคงเหลือ', 'หน่วย'],
+                sheetRows
+            );
+
+            showToast(`บันทึกสต็อก Rawmat บาร์ (${countedItems.length} รายการ) เรียบร้อย!`, 'success');
+        }
+
+        function switchBarView(view) {
+            if (view === 'count') {
+                document.getElementById('bar-view-count').classList.remove('hidden');
+                document.getElementById('bar-view-history').classList.add('hidden');
+                document.getElementById('bar-btn-count').className = 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-matcha-600 text-white transition';
+                document.getElementById('bar-btn-history').className = 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-cafe-100 text-cafe-800 hover:bg-cafe-200 transition';
+            } else {
+                document.getElementById('bar-view-count').classList.add('hidden');
+                document.getElementById('bar-view-history').classList.remove('hidden');
+                document.getElementById('bar-btn-history').className = 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-matcha-600 text-white transition';
+                document.getElementById('bar-btn-count').className = 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-cafe-100 text-cafe-800 hover:bg-cafe-200 transition';
+                renderBarHistory();
+            }
+        }
+
+        function renderBarHistory() {
+            const container = document.getElementById('bar-history-list');
+            if (state.barHistory.length === 0) {
+                container.innerHTML = `<div class="bg-white p-10 rounded-2xl border border-cafe-200 text-center text-cafe-400">ยังไม่มีประวัติการนับสต็อกบาร์</div>`;
+                return;
+            }
+
+            container.innerHTML = state.barHistory.map(rec => `
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-cafe-200 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cafe-100 pb-3">
+                        <div>
+                            <span class="px-2.5 py-1 rounded-lg bg-matcha-100 text-matcha-800 text-xs font-bold">วันที่นับบาร์: ${rec.date}</span>
+                            <span class="text-xs text-cafe-500 ml-2">บันทึกเมื่อ ${rec.timestamp} (${rec.items.length} รายการ)</span>
+                        </div>
+                        <button onclick="deleteBarHistory('${rec.id}')" class="text-xs text-red-500 hover:underline flex items-center gap-1">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> ลบประวัตินี้
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 text-xs">
+                        ${rec.items.map(it => `
+                            <div class="p-2.5 rounded-xl bg-cafe-50 border border-cafe-100 flex justify-between items-center gap-2">
+                                <div class="truncate">
+                                    <span class="font-mono text-cafe-500">${it.code}</span>
+                                    <div class="font-semibold text-cafe-900 truncate">${it.name}</div>
+                                </div>
+                                <span class="font-bold text-matcha-700 shrink-0">${it.qty.toLocaleString()} ${it.unit}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function deleteBarHistory(id) {
+            showConfirm('ลบประวัติสต็อกบาร์', 'ยืนยันการลบประวัติการนับสต็อกบาร์ชุดนี้?', () => {
+                state.barHistory = state.barHistory.filter(r => r.id !== id);
+                saveState(STORAGE_KEYS.BAR_HISTORY, state.barHistory);
+                renderBarHistory();
+                showToast('ลบประวัติเรียบร้อย', 'success');
+            });
+        }
+
+        // =========================================================================
+        // 10. TAB 4 LOGIC: BOTTLE MENU & CALIBRATION CALCULATOR
+        // =========================================================================
+        function renderBottleMenuList() {
+            const container = document.getElementById('bottle-menu-list');
+            container.innerHTML = BOTTLE_MENUS.map((menu, idx) => {
+                const recipeSummary = menu.ingredients.map(i => `${i.name} ${i.amount}`).join(' • ');
+                return `
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-cafe-200 flex items-center justify-between gap-3">
+                        <div class="min-w-0 flex-1">
+                            <h4 class="font-bold text-sm md:text-base text-cafe-900">${idx + 1}. ${menu.name}</h4>
+                            <p class="text-xs text-cafe-500 truncate mt-0.5">${recipeSummary}</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button onclick="stepBottleQty(${idx}, -1)" class="w-9 h-9 rounded-xl bg-cafe-100 hover:bg-cafe-200 text-cafe-900 font-bold flex items-center justify-center">-</button>
+                            <input type="number" id="bottle-qty-${idx}" min="0" value="0" oninput="recalcBottleIngredients()"
+                                class="w-16 text-center py-2 rounded-xl border border-cafe-300 font-bold text-cafe-900 focus:ring-2 focus:ring-matcha-600 outline-none">
+                            <button onclick="stepBottleQty(${idx}, 1)" class="w-9 h-9 rounded-xl bg-matcha-600 hover:bg-matcha-700 text-white font-bold flex items-center justify-center">+</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function stepBottleQty(idx, delta) {
+            const input = document.getElementById(`bottle-qty-${idx}`);
+            const current = parseInt(input.value) || 0;
+            input.value = Math.max(0, current + delta);
+            recalcBottleIngredients();
+        }
+
+        function resetBottleInputs() {
+            BOTTLE_MENUS.forEach((_, idx) => {
+                document.getElementById(`bottle-qty-${idx}`).value = 0;
+            });
+            recalcBottleIngredients();
+        }
+
+        function getCalculatedBottleTotals() {
+            const totalsMap = {};
+            let totalDrinks = 0;
+            const menuBreakdown = [];
+
+            BOTTLE_MENUS.forEach((menu, idx) => {
+                const count = parseInt(document.getElementById(`bottle-qty-${idx}`).value) || 0;
+                if (count > 0) {
+                    totalDrinks += count;
+                    menuBreakdown.push({ name: menu.name, count, unit: menu.unit });
+                    menu.ingredients.forEach(ing => {
+                        if (!totalsMap[ing.name]) {
+                            totalsMap[ing.name] = { name: ing.name, total: 0, unit: ing.unit };
+                        }
+                        totalsMap[ing.name].total += ing.amount * count;
+                    });
+                }
+            });
+
+            return {
+                totalDrinks,
+                menuBreakdown,
+                ingredients: Object.values(totalsMap)
+            };
+        }
+
+        function recalcBottleIngredients() {
+            const { totalDrinks, ingredients } = getCalculatedBottleTotals();
+            document.getElementById('bottle-total-drinks').textContent = `${totalDrinks} ขวด/ครั้ง`;
+
+            const container = document.getElementById('bottle-ingredients-summary');
+            if (ingredients.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-cafe-400 text-sm">
+                        กรอกจำนวนขวดทางด้านซ้าย<br>เพื่อดูสรุปวัตถุดิบที่ต้องใช้
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = ingredients.map(ing => `
+                <div class="p-3 rounded-xl bg-cafe-800/90 border border-cafe-700 flex items-center justify-between">
+                    <span class="text-sm font-medium text-cafe-100">${ing.name}</span>
+                    <span class="text-base font-bold text-emerald-400">
+                        ${ing.total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 
+                        <span class="text-xs font-normal text-cafe-300">${ing.unit}</span>
+                    </span>
+                </div>
+            `).join('');
+        }
+
+        async function saveBottleProduction() {
+            const { totalDrinks, menuBreakdown, ingredients } = getCalculatedBottleTotals();
+            if (totalDrinks === 0) {
+                showToast('กรุณาระบุจำนวนขวดที่ทำอย่างน้อย 1 เมนูก่อนบันทึก', 'warning');
+                return;
+            }
+
+            const calcDate = document.getElementById('bottle-calc-date').value || getTodayStr();
+            const record = {
+                id: Date.now().toString(),
+                date: calcDate,
+                timestamp: new Date().toLocaleString('th-TH'),
+                totalDrinks,
+                menus: menuBreakdown,
+                ingredients
+            };
+
+            state.bottleHistory.unshift(record);
+            saveState(STORAGE_KEYS.BOTTLE_HISTORY, state.bottleHistory);
+
+            const menuSummaryText = menuBreakdown.map(m => `${m.name} (${m.count})`).join(', ');
+            const sheetRows = ingredients.map(ing => [
+                calcDate,
+                new Date().toLocaleTimeString('th-TH'),
+                menuSummaryText,
+                ing.name,
+                ing.total.toFixed(2),
+                ing.unit
+            ]);
+
+            await sendToGoogleSheet(
+                'Bottle_Menu_Usage',
+                ['วันที่ผลิต', 'เวลา', 'รายการเมนูที่ทำ', 'วัตถุดิบที่ใช้', 'ปริมาณรวม', 'หน่วย'],
+                sheetRows
+            );
+
+            showToast('บันทึกยอดผลิตและปริมาณวัตถุดิบที่ใช้เรียบร้อยแล้ว!', 'success');
+        }
+
+        function switchBottleView(view) {
+            if (view === 'calc') {
+                document.getElementById('bottle-view-calc').classList.remove('hidden');
+                document.getElementById('bottle-view-history').classList.add('hidden');
+                document.getElementById('bottle-btn-calc').className = 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-matcha-600 text-white transition';
+                document.getElementById('bottle-btn-history').className = 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-cafe-100 text-cafe-800 hover:bg-cafe-200 transition';
+            } else {
+                document.getElementById('bottle-view-calc').classList.add('hidden');
+                document.getElementById('bottle-view-history').classList.remove('hidden');
+                document.getElementById('bottle-btn-history').className = 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-matcha-600 text-white transition';
+                document.getElementById('bottle-btn-calc').className = 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-cafe-100 text-cafe-800 hover:bg-cafe-200 transition';
+                renderBottleHistory();
+            }
+        }
+
+        function renderBottleHistory() {
+            const container = document.getElementById('bottle-history-list');
+            if (state.bottleHistory.length === 0) {
+                container.innerHTML = `<div class="bg-white p-10 rounded-2xl border border-cafe-200 text-center text-cafe-400">ยังไม่มีประวัติการคำนวณเมนูขวด</div>`;
+                return;
+            }
+
+            container.innerHTML = state.bottleHistory.map(rec => `
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-cafe-200 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cafe-100 pb-3">
+                        <div>
+                            <span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold">วันที่ผลิต: ${rec.date}</span>
+                            <span class="text-xs text-cafe-500 ml-2">บันทึกเมื่อ ${rec.timestamp}</span>
+                        </div>
+                        <button onclick="deleteBottleHistory('${rec.id}')" class="text-xs text-red-500 hover:underline flex items-center gap-1">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> ลบประวัตินี้
+                        </button>
+                    </div>
+                    <div class="text-xs text-cafe-700 bg-cafe-50 p-3 rounded-xl">
+                        <strong>เมนูที่ทำ:</strong> ${rec.menus.map(m => `${m.name} (${m.count} ${m.unit})`).join(' | ')}
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 text-xs">
+                        ${rec.ingredients.map(ing => `
+                            <div class="p-2.5 rounded-xl bg-matcha-50 border border-matcha-100 flex justify-between items-center">
+                                <span class="font-medium text-cafe-900">${ing.name}</span>
+                                <span class="font-bold text-matcha-800">${Number(ing.total).toFixed(2)} ${ing.unit}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function deleteBottleHistory(id) {
+            showConfirm('ลบประวัติการผลิต', 'ยืนยันการลบประวัติการคำนวณเมนูขวดชุดนี้?', () => {
+                state.bottleHistory = state.bottleHistory.filter(r => r.id !== id);
+                saveState(STORAGE_KEYS.BOTTLE_HISTORY, state.bottleHistory);
+                renderBottleHistory();
+                showToast('ลบประวัติเรียบร้อย', 'success');
+            });
+        }
+
+        // =========================================================================
+        // 11. INITIALIZATION ON LOAD
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+
+            // Set default dates to today
+            const today = getTodayStr();
+            document.getElementById('rawmat-count-date').value = today;
+            document.getElementById('bar-count-date').value = today;
+            document.getElementById('bottle-calc-date').value = today;
+            document.getElementById('gsheet-url-input').value = state.gsheetUrl;
+
+            // Render initial views
+            updateSyncStatusUI();
+            updateRtcDashboardStats();
+            renderRecentRtcScans();
+            renderMasterProducts();
+            renderRawmatTable();
+            renderBarItemsGrid();
+            renderBottleMenuList();
+
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
